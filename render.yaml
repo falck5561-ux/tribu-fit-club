@@ -1,0 +1,27 @@
+# Configuración para publicar en Render (render.com).
+# En Render: New > Blueprint > elige este repositorio. Solo te pedirá DATABASE_URL (la de Neon).
+services:
+  - type: web
+    name: tribu-fit-club
+    runtime: node
+    plan: starter          # siempre encendida; la gratis se duerme y tarda ~1 minuto en despertar
+    region: oregon         # cerca de Colorado; crea la base de Neon también en Oregon (US West)
+    buildCommand: npm install --include=dev && npm run build
+    preDeployCommand: npm run db:setup   # crea las tablas la primera vez; después no cambia nada
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        sync: false        # Render te la pide al crear: pega la cadena de conexión de Neon
+      - key: DATABASE_SSL
+        value: "true"
+      - key: ADMIN_TOKEN
+        generateValue: true  # Render crea una clave larga y segura para el panel
+      - key: STUDIO_TZ
+        value: America/Denver
+      - key: TRUST_PROXY
+        value: "1"
+      - key: BOOKING_WINDOW_DAYS
+        value: "21"
+      - key: MAX_PENDING_PER_PHONE
+        value: "3"

@@ -1,0 +1,71 @@
+import { motion, useScroll, useTransform } from 'framer-motion';
+import { useMemo, useRef } from 'react';
+import { asset } from '../lib/assets.js';
+import { listNames } from '../lib/links.js';
+import { RevealTitle } from './Effects.jsx';
+
+export const STUDIO_PHOTO =
+  (typeof window !== 'undefined' && window.TRIBU_ASSETS?.studioPhoto) || asset('img/estudio.jpg');
+
+export default function Studio({ disciplines, photo = STUDIO_PHOTO }) {
+  const photoRef = useRef(null);
+  const { scrollYProgress } = useScroll({ target: photoRef, offset: ['start end', 'end start'] });
+  const imageY = useTransform(scrollYProgress, [0, 1], ['-6%', '6%']);
+
+  // Cada coach con las clases que da
+  const coaches = useMemo(() => {
+    const map = new Map();
+    for (const discipline of disciplines) {
+      for (const name of discipline.coaches || []) {
+        if (!map.has(name)) map.set(name, []);
+        map.get(name).push(discipline.name);
+      }
+    }
+    return [...map].map(([name, classes]) => ({ name, classes }));
+  }, [disciplines]);
+
+  return (
+    <section className="band studio" id="estudio" aria-labelledby="estudio-titulo">
+      <div className="wrap studio-grid">
+        <div className="studio-photo" ref={photoRef}>
+          <motion.img
+            src={photo}
+            alt="Dos coaches de Tribu sonriendo frente al espejo del estudio, con los trampolines de jump detrás"
+            style={{ y: imageY }}
+            loading="lazy"
+            decoding="async"
+          />
+          <span className="studio-photo-tag">Tus coaches te esperan</span>
+        </div>
+
+        <div className="studio-copy">
+          <RevealTitle id="estudio-titulo">Aquí entrenas en tribu</RevealTitle>
+          <p className="section-lead">
+            Coaches que te reciben con una sonrisa, música que te prende y un espacio lleno de energía. Nadie se queda atrás:
+            entrenamos en grupo, nos echamos porras y celebramos cada avance, por pequeño que sea.
+          </p>
+
+          <ul className="coach-list">
+            {coaches.map((coach, index) => (
+              <motion.li
+                key={coach.name}
+                initial={{ opacity: 0, y: 18 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                transition={{ delay: index * 0.08 }}
+              >
+                <span className="coach-avatar" aria-hidden="true">
+                  {coach.name[0]}
+                </span>
+                <span>
+                  <strong>{coach.name}</strong>
+                  <span>{listNames(coach.classes)}</span>
+                </span>
+              </motion.li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </section>
+  );
+}

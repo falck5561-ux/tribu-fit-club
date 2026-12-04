@@ -1,0 +1,109 @@
+import { motion, useReducedMotion } from 'framer-motion';
+import { useEffect, useRef } from 'react';
+
+/** Título que aparece palabra por palabra la primera vez que entra en pantalla */
+export function RevealTitle({ id, children, className = '' }) {
+  const words = String(children).split(' ');
+  return (
+    <motion.h2
+      id={id}
+      className={className}
+      aria-label={children}
+      initial="hidden"
+      whileInView="show"
+      viewport={{ once: true, amount: 0.6 }}
+      variants={{ show: { transition: { staggerChildren: 0.07 } } }}
+    >
+      {words.map((word, index) => (
+        <span className="word-mask" key={`${word}-${index}`} aria-hidden="true">
+          <motion.span
+            className="word"
+            variants={{
+              hidden: { y: '110%' },
+              show: { y: '0%', transition: { duration: 0.7, ease: [0.2, 0.7, 0.2, 1] } },
+            }}
+          >
+            {word}
+          </motion.span>
+        </span>
+      ))}
+    </motion.h2>
+  );
+}
+
+/** Bloque que sube suavemente al aparecer */
+export function Reveal({ children, delay = 0, className = '' }) {
+  return (
+    <motion.div
+      className={className}
+      initial={{ opacity: 0, y: 28 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.2 }}
+      transition={{ duration: 0.7, delay, ease: [0.2, 0.7, 0.2, 1] }}
+    >
+      {children}
+    </motion.div>
+  );
+}
+
+function setupCanvas(canvas) {
+  const ctx = canvas.getContext('2d');
+  const ratio = Math.min(window.devicePixelRatio || 1, 2);
+  const size = { width: canvas.clientWidth, height: canvas.clientHeight };
+  canvas.width = size.width * ratio;
+  canvas.height = size.height * ratio;
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  return { ctx, size };
+}
+
+const CONFETTI_COLORS = ['#e6d2ae', '#f4e5c8', '#e2546f', '#f0a93a', '#6fc09a', '#d38ad6', '#7f92ea'];
+
+/** Confeti con los colores de las clases para celebrar la reserva */
+export function Confetti() {
+  const ref = useRef(null);
+  const reduce = useReducedMotion();
+
+  useEffect(() => {
+    const canvas = ref.current;
+    if (!canvas || reduce) return undefined;
+    const { ctx, size } = setupCanvas(canvas);
+    const pieces = Array.from({ length: 150 }, () => ({
+      x: size.width / 2 + (Math.random() - 0.5) * 80,
+      y: size.height * 0.2,
+      vx: (Math.random() - 0.5) * 10,
+      vy: -Math.random() * 10 - 3,
+      w: Math.random() * 8 + 5,
+      h: Math.random() * 4 + 3,
+      angle: Math.random() * Math.PI,
+      spin: (Math.random() - 0.5) * 0.3,
+      color: CONFETTI_COLORS[Math.floor(Math.random() * CONFETTI_COLORS.length)],
+    }));
+    const start = performance.now();
+    let frame = 0;
+
+    function tick(now) {
+      const elapsed = now - start;
+      ctx.clearRect(0, 0, size.width, size.height);
+      for (const piece of pieces) {
+        piece.vy += 0.24;
+        piece.vx *= 0.99;
+        piece.x += piece.vx;
+        piece.y += piece.vy;
+        piece.angle += piece.spin;
+        ctx.save();
+        ctx.translate(piece.x, piece.y);
+        ctx.rotate(piece.angle);
+        ctx.globalAlpha = Math.max(0, 1 - elapsed / 2800);
+        ctx.fillStyle = piece.color;
+        ctx.fillRect(-piece.w / 2, -piece.h / 2, piece.w, piece.h);
+        ctx.restore();
+      }
+      if (elapsed < 2900) frame = requestAnimationFrame(tick);
+      else ctx.clearRect(0, 0, size.width, size.height);
+    }
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [reduce]);
+
+  return <canvas ref={ref} className="confetti" aria-hidden="true" />;
+}

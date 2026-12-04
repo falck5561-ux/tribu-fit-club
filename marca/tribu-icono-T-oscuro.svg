@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>Tribu Fit Club</title>
+  <defs></defs>
+  
+  <svg x="56.3" y="122.4" width="399.4" height="257.1" viewBox="0 0 435 280" overflow="visible">
+  <mask id="gap-e" maskUnits="userSpaceOnUse" x="0" y="0" width="435" height="280">
+    <rect width="435" height="280" fill="#fff"/>
+    <path d="M10 125C150 52 350 18 425 250C350 95 190 78 10 125Z" fill="#000" stroke="#000" stroke-width="12" stroke-linejoin="round"/>
+  </mask>
+  <g fill="#2a2622">
+    <path d="M158 5H422L414 21H166Z"/>
+    <path d="M270 21H315V236L305 275L281 240Z" mask="url(#gap-e)"/>
+    <path d="M10 125C150 52 350 18 425 250C350 95 190 78 10 125Z"/>
+  </g>
+  </svg>
+</svg>

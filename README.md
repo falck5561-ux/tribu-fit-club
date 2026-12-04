@@ -1,0 +1,242 @@
+# Tribu Fit Club
+
+Página web y sistema de reservas de Tribu Fit Club: cycling, jump, pilates, barre y boxing.
+Cada clase cuesta $20 e incluye té (frío o caliente) y batido de proteína (12 sabores). El pago es por Zelle.
+
+## Qué incluye
+
+- **Letrero inmersivo**: el logo se "enciende" al cargar, la luz sigue el mouse o el dedo y un brillo recorre
+  las letras una vez.
+- **Ligera**: las animaciones se pausan cuando no están en pantalla y en el teléfono no hay desenfoques pesados.
+- **Franja animada** con frases para animarte a venir.
+- **Carrusel de clases** a color (cycling, jump, pilates, barre y boxing) con horario, coaches y cupo de cada una.
+- **Batido interactivo**: tocas un sabor y el vaso cambia de color; el té cambia entre hielos y vapor.
+  "Reservar con este batido" abre la reserva con ese sabor ya elegido.
+- **Próxima clase con cuenta regresiva** y horario semanal con lugares libres en tiempo real.
+- **El estudio**: foto del lugar y las coaches con las clases que da cada una.
+- **Así se vive una clase**: tres videos cortos de clases reales (recortados, sin sonido, menos de 600 KB cada uno) que
+  solo se reproducen mientras están en pantalla, y la foto de grupo. En el teléfono los videos se deslizan de lado.
+- **Pago por Zelle en el paso Pago**: al terminar la reserva aparece el código QR de Zelle, a nombre de Katia A Perez
+  Ponce, con el número 720-877-6988 y un botón para copiarlo. Los datos de pago no se muestran en el resto de la página.
+- **Ubicación**: 12971 E Elgin Dr, Denver, CO 80239, con mapa ilustrado y botones de "Cómo llegar" (Google Maps),
+  Mapas de Apple y copiar dirección. También aparece en el pase de la clase y en el pie de página.
+- **Mi pase**: el pase de la última reserva queda guardado en el teléfono hasta el día de la clase; se vuelve a abrir
+  desde el botón "Mi pase" aunque se haya cerrado la página.
+- **Reserva en 4 pasos** con confeti al terminar: clase y fecha → té y sabor → datos → pase de la clase.
+- **Pase con código QR**: al reservar, la persona recibe un pase tipo boleto con su clase, día, hora, té, batido, nombre,
+  código de reserva y un QR. Al escanearlo con cualquier cámara se leen esos mismos datos.
+- **Mensaje automático de WhatsApp** al +1 (720) 877-6988: se arma solo con todo lo que eligió la persona (código, clase,
+  día, hora, té, batido, nombre y teléfono). Se ve antes de enviarlo y se manda con un botón; también se puede copiar.
+- **«Ya pagué»**: después de pagar por Zelle, la persona toca «Ya pagué» en su pase y, si quiere, sube la captura del
+  pago. Su pase cambia a «Pago por revisar» y, cuando la administradora lo confirma, a «Pagada». Nadie necesita cuenta
+  ni Google para reservar: solo nombre y teléfono.
+- **Panel del equipo** ("Panel de reservas" en el pie de página, o `#admin`). Cada persona entra con su propio correo
+  (o un usuario corto, como `karina`) y contraseña:
+  - **Administradora**: ve todo.
+    - **Clases**: lista de quién viene a cada clase, marcar «Llegó» y **lista de asistencia en PDF**.
+    - **Pagos**: los que dijeron «Ya pagué» con su captura; se confirman con un toque y se les avisa por WhatsApp.
+      También ve quién no ha pagado, para mandarle un recordatorio o cancelar.
+    - **Reservas**: búsqueda por nombre, código o teléfono, con filtros.
+    - **Estadísticas**: reservas, ingresos, asistencia, qué clase y qué horario se llenan más, batidos y té más pedidos,
+      clientas frecuentes y **«Qué vender más»** (recomendaciones automáticas). También como **reporte en PDF**.
+    - **Equipo**: agregar coaches, cambiar contraseñas y quitar o dar acceso.
+  - **Coach**: solo ve sus clases, la lista de quién viene y marca quién llegó. No ve teléfonos, correos ni dinero.
+- **Navegación que funciona en cualquier lugar**: los enlaces del menú hacen el desplazamiento con JavaScript, así que
+  funcionan aunque la página se vea dentro de otra app o visor que bloquee los enlaces `#seccion`.
+- **Teléfono primero**: menú a pantalla completa, botón fijo de "Reservar" abajo y hoja de reserva que se desliza.
+- **Modo claro y oscuro**, y respeta "reducir movimiento" del sistema.
+- **Cupos reales**: la base de datos bloquea el horario al reservar para no vender más lugares de los que hay.
+- **Teléfono con país**: EE. UU. +1, México +52 u otro país; el número se guarda en formato internacional.
+- **Marca en alta resolución** en `marca/` (SVG y PNG de 3000 px): logo completo e ícono con la T sola.
+
+## Tecnologías
+
+| Parte | Tecnología |
+| --- | --- |
+| Frontend | React 18, Vite 6, Framer Motion 11, qrcode-generator, CSS con variables (temas) |
+| API | Node.js 20+, Express 4, Zod (validación), Helmet, express-rate-limit |
+| Base de datos | PostgreSQL 16 (`db/schema.sql` y `db/seed.sql`) |
+
+## Estructura
+
+```
+tribu-fit-club/
+├── client/                 React + Vite
+│   ├── public/             favicon, íconos, theme.js, manifest, foto del estudio (img/) y media/
+│   │                       (videos de clases, foto de grupo y QR de Zelle)
+│   └── src/
+│       ├── components/     Hero (letrero), Disciplines (carrusel), Drinks (batido), Schedule, Studio,
+│       │                   BookingSheet, PaymentReport («Ya pagué»), AdminPage, Effects…
+│       │   └── admin/      pestañas del panel: Clases, Pagos, Reservas, Estadísticas y Equipo
+│       ├── data/           demo.js (los mismos datos del seed) y demo-history.js (historial de ejemplo)
+│       ├── lib/            api, fechas, hooks, enlaces, validation.js (mismas reglas que el servidor),
+│       │                   stats.js (estadísticas y recomendaciones), pdf.js y reports.js (los PDF)
+│       └── styles.css      colores, tipografía y diseño responsivo
+├── server/                 API de Express
+│   └── src/                index.js (seguridad y límites), auth.js (contraseñas y sesiones), validation.js,
+│                           routes/public.js y routes/admin.js
+├── db/                     schema.sql y seed.sql
+├── marca/                  logo e íconos en SVG y PNG
+├── tools/build-preview.mjs genera una vista previa de un solo archivo, sin servidor
+└── docker-compose.yml      PostgreSQL listo para desarrollo
+```
+
+## Cómo correrlo en tu compu
+
+Necesitas Node.js 20.12 o más nuevo y Docker (o un PostgreSQL instalado).
+
+```bash
+# 1. Dependencias
+npm install
+
+# 2. Base de datos (con Docker crea las tablas y carga los datos la primera vez)
+npm run db:up
+
+# 3. Variables del servidor
+cp server/.env.example server/.env
+#    Genera la clave de instalación y pégala en ADMIN_TOKEN:
+npm run token --workspace server
+
+# 4. (Solo si NO usas Docker) crea las tablas en tu PostgreSQL
+npm run db:setup
+
+# 5. Arranca API (puerto 4000) y página (puerto 5173)
+npm run dev
+```
+
+Abre http://localhost:5173. El panel está en http://localhost:5173/#admin. La base ya trae la cuenta de
+administradora `admin@tribufitclub.com` (la contraseña inicial se entregó aparte; no está en el código, solo su huella
+cifrada en `db/seed.sql`).
+
+En la vista previa (modo demo) ya hay usuarios de prueba: `admin` (administradora) y `karina`, `leo` o `lina` (coaches),
+todos con la contraseña `demo1234`. El historial de ejemplo solo existe en la demo.
+
+## Publicar (producción)
+
+Lo más sencillo: **Render** para la página y el servidor, y **Neon** para la base de datos. El archivo `render.yaml`
+ya trae toda la configuración.
+
+1. Sube el proyecto a un repositorio **privado** de GitHub (antes corre `npm install` una vez para que se cree
+   `package-lock.json` y súbelo también). No subas `server/.env`.
+2. En [neon.com](https://neon.com) crea un proyecto en la región **AWS US West (Oregon)** y copia la cadena de
+   conexión (empieza con `postgresql://`).
+3. En [render.com](https://render.com): **New > Blueprint**, elige el repositorio y pega la cadena de Neon en
+   `DATABASE_URL`. Render construye la página, crea las tablas y la publica en una dirección `.onrender.com`.
+4. **Primera vez en el panel**: abre `tudominio.com/#admin` y entra con `admin@tribufitclub.com` y la contraseña
+   inicial. Lo primero: en la pestaña **Equipo**, toca **Cambiar contraseña** en tu nombre y pon una que solo tú sepas.
+   Ahí mismo agregas a cada coach.
+   Si algún día olvidas la contraseña, toca «¿Olvidaste tu contraseña de administradora?» en el panel y usa la
+   **clave de instalación**: está en Render, pestaña **Environment**, variable `ADMIN_TOKEN`. Escribe el mismo correo y
+   una contraseña nueva.
+5. Dominio propio: cómpralo (Cloudflare, Namecheap o Porkbun), agrégalo en Render en **Settings > Custom Domains** y
+   copia en tu proveedor los registros DNS que te indica. Render pone el candado HTTPS solo.
+6. Cuando tengas el dominio, cambia `og:image` en `client/index.html` por la dirección completa
+   (`https://tudominio.com/media/tribu-grupo-1200.jpg`) para que se vea la foto al compartir el enlace.
+
+Cada vez que subas cambios a GitHub, Render vuelve a publicar solo.
+
+## Producción en otro hosting
+
+```bash
+npm run build   # construye client/dist
+npm start       # Express sirve la API y la página en el mismo puerto
+```
+
+Sirve en cualquier hosting con Node 20.12+ y PostgreSQL (Railway, Render, Fly.io…). Define `DATABASE_URL`,
+`DATABASE_SSL=true` (si la base está en la nube), `ADMIN_TOKEN`, `STUDIO_TZ` y `PORT`, y corre `npm run db:setup` una vez.
+
+Para una demo sin servidor: `VITE_DEMO=true npm run build --workspace client` (guarda las reservas en el navegador),
+o `npm run preview:demo` para generar `preview/index.html` en un solo archivo, ya compilado con esbuild
+(carga rápido porque no compila nada en el navegador).
+
+## Seguridad
+
+- **Datos limpios antes de guardar**: nombre solo con letras (sin enlaces, números ni símbolos que cambien el mensaje de
+  WhatsApp), teléfono en formato internacional (+17205550142) para que el mismo número no cuente como dos, correo en
+  minúsculas y fechas reales. La base de datos repite estas reglas como última red.
+- **Límites contra abusos**: 8 reservas cada 15 minutos y 25 al día por conexión; máximo 3 reservas sin pagar por teléfono
+  (`MAX_PENDING_PER_PHONE`); campo trampa invisible que detiene a los robots.
+- **Panel con usuarios**: cada persona del equipo tiene su usuario; las contraseñas se guardan cifradas (scrypt) y
+  nunca en texto. La sesión es un código al azar del que solo se guarda su huella; dura 12 horas como máximo, se cierra
+  sola tras 30 minutos sin uso y se borra al cerrar la pestaña. 8 intentos fallidos bloquean 15 minutos. Al cambiar la
+  contraseña de alguien o quitarle acceso, se cierran sus sesiones. Siempre queda al menos una administradora activa.
+- **Cada quien ve lo suyo**: las coaches solo ven sus clases y no ven teléfonos, correos ni capturas de pago.
+- **Capturas de pago**: se reducen en el teléfono antes de enviarse (máx. 1.5 MB), el servidor revisa que de verdad sean
+  imágenes JPG, PNG o WebP y solo la administradora puede verlas.
+- **Clave de instalación** (`ADMIN_TOKEN`): solo sirve para crear o recuperar la cuenta de administradora. Si es corta
+  (menos de 24 caracteres) o la de ejemplo, no funciona.
+- **Cuenta inicial**: `db/seed.sql` guarda solo la huella cifrada de su contraseña. Al cambiarla en **Equipo**, la
+  anterior deja de servir y se cierran las sesiones en otros teléfonos.
+- **Cabeceras seguras** (Helmet): solo se ejecutan scripts del propio sitio, nadie puede meter la página en un marco,
+  sin acceso a cámara, micrófono ni ubicación. Solo se aceptan datos en JSON de hasta 10 KB, así que otra página no
+  puede mandar reservas a escondidas.
+- **Errores sin datos personales** en los registros, consultas con tiempo máximo, apagado ordenado y conexión cifrada a
+  la base de datos con `DATABASE_SSL=true`.
+
+## API
+
+| Método | Ruta | Para qué |
+| --- | --- | --- |
+| GET | `/api/config` | Datos del estudio, clases, horarios, sabores y políticas |
+| GET | `/api/availability?from=AAAA-MM-DD&to=AAAA-MM-DD` | Lugares ocupados por clase y fecha |
+| POST | `/api/reservations` | Crea una reserva (`pendiente` hasta que se pague) |
+| GET | `/api/reservations/:codigo?phone=` | Estado del pase (con el teléfono de quien reservó) |
+| POST | `/api/reservations/:codigo/payment-report` | «Ya pagué», con captura opcional → `reportada` |
+| GET | `/api/admin/setup-status` · POST `/api/admin/setup` | Primera cuenta de administradora (clave de instalación) |
+| POST | `/api/admin/login` · `/api/admin/logout` | Entrar y salir del panel |
+| GET | `/api/admin/reservations` | Reservas (coach: solo sus clases y sin datos de contacto) |
+| PATCH | `/api/admin/reservations/:id` | Administradora: `pendiente`, `reportada`, `pagada` o `cancelada` |
+| POST | `/api/admin/reservations/:id/check-in` | Marcar si la persona llegó |
+| GET | `/api/admin/reservations/:id/proof` | Ver la captura de pago (administradora) |
+| GET · POST · PATCH | `/api/admin/staff` | Equipo: agregar, cambiar contraseña, quitar o dar acceso |
+
+Las rutas `/api/admin/*` (menos setup y login) usan `Authorization: Bearer <sesión>`, la que da `/api/admin/login`.
+
+Las estadísticas y los PDF se calculan en el navegador con las reservas que ya trae el panel, así que no cargan el
+servidor.
+
+## Cambiar datos del estudio
+
+Todo vive en la base de datos. Ejemplos:
+
+```sql
+-- Dirección, WhatsApp (con lada, solo números), Instagram, horario del club y Zelle
+UPDATE settings SET value = value
+  || '{"address": "Calle 123, Ciudad", "whatsapp": "17205550123", "instagram": "tribufitclub",
+       "hours": "Lunes a sábado, 8:00 a.m. a 8:00 p.m."}'::jsonb
+  || jsonb_build_object('zelle', '{"name": "Tribu Fit Club", "contact": "pagos@tribufitclub.com"}'::jsonb)
+WHERE key = 'studio';
+
+-- Cambiar la clase de un horario (weekday: 0 = domingo … 6 = sábado)
+UPDATE class_slots SET discipline_slug = 'boxing' WHERE weekday = 3 AND start_time = '10:00';
+
+-- Agregar un horario de boxing con su coach
+INSERT INTO class_slots (discipline_slug, weekday, start_time, coach) VALUES ('boxing', 2, '19:00', 'Leo');
+
+-- Coach de barre
+UPDATE disciplines SET coaches = '{Nombre}' WHERE slug = 'barre';
+```
+
+Si un horario no tiene `coach` ni `capacity`, usa las coaches y el cupo de la clase
+(cycling 15, jump 20, pilates 20, barre 20, boxing 12).
+
+## Datos que faltan (marcados como "por confirmar" en la página)
+
+1. El día de la clase de pilates de las 10:00 a.m. (por ahora: miércoles).
+2. Horario y coach de barre.
+3. Si sigue habiendo clase el sábado a las 12:00 p.m. y de qué es.
+4. Instagram.
+5. Horario del club (para recoger té y batido si alguien no llega).
+6. El dominio de la página, para que la imagen al compartir el enlace (`og:image` en `client/index.html`) lleve la
+   dirección completa.
+
+## Horario cargado
+
+| Día | Hora | Clase | Coach |
+| --- | --- | --- | --- |
+| Lunes | 6:00 p.m. | Boxing | Leo |
+| Martes | 7:00 p.m. | Jump | Karina o Katia |
+| Miércoles | 10:00 a.m. | Pilates | Karina, Lina o Katia |
+| Miércoles | 6:00 p.m. | Cycling | Lina |
+| Jueves | 7:00 p.m. | Jump | Karina o Katia |
+| Domingo | 10:30 a.m. | Jump | Karina o Katia |

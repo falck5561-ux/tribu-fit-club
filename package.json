@@ -1,0 +1,25 @@
+{
+  "name": "tribu-fit-club",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Página y sistema de reservas de Tribu Fit Club (cycling, jump, pilates, barre y boxing)",
+  "workspaces": [
+    "client",
+    "server"
+  ],
+  "scripts": {
+    "db:up": "docker compose up -d db",
+    "db:setup": "npm run db:setup --workspace server",
+    "dev": "concurrently -n api,web -c yellow,magenta \"npm run dev --workspace server\" \"npm run dev --workspace client\"",
+    "build": "npm run build --workspace client",
+    "start": "npm run start --workspace server",
+    "preview:demo": "node tools/build-preview.mjs"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "esbuild": "^0.24.2"
+  },
+  "engines": {
+    "node": ">=20.12"
+  }
+}
