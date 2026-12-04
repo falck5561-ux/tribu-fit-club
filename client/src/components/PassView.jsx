@@ -21,8 +21,8 @@ export const passStatusLabel = (status) =>
 
 function countdown(minutes) {
   if (minutes >= 90) return null;
-  if (minutes <= 1) return t('Empieza en un momento.', 'Starts any minute.');
-  return t(`Empieza en ${minutes} minutos.`, `Starts in ${minutes} minutes.`);
+  if (minutes <= 1) return t('¡Ya casi empieza, corre!', 'Starting any second, hurry!');
+  return t(`Empieza en ${minutes} minutos. ¡Ya casi!`, `Starts in ${minutes} minutes. Almost time!`);
 }
 
 /** Aviso de arriba: hoy es la clase o está en curso */
@@ -33,8 +33,8 @@ function MomentBanner({ pass, now }) {
       <div className="pass-moment is-live" role="status">
         <span className="pass-moment-dot" aria-hidden="true" />
         <p>
-          <strong>{t('Tu clase está en curso', 'Your class is happening now')}</strong>
-          <span>{t('Muestra este pase al llegar.', 'Show this pass when you arrive.')}</span>
+          <strong>{t('¡A darle! Tu clase está en curso', "Let's go! Your class is on right now")}</strong>
+          <span>{t('Si vas llegando, muestra este pase en recepción.', "If you're on your way, show this pass at the front desk.")}</span>
         </p>
       </div>
     );
@@ -45,8 +45,8 @@ function MomentBanner({ pass, now }) {
       <div className="pass-moment" role="status">
         <ClockIcon size={20} />
         <p>
-          <strong>{t(`Hoy es tu clase, a las ${formatTime(pass.result.time)}`, `Your class is today at ${formatTime(pass.result.time)}`)}</strong>
-          <span>{soon ?? t('Llega unos 10 minutos antes.', 'Try to arrive about 10 minutes early.')}</span>
+          <strong>{t(`¡Hoy toca! Tu clase es a las ${formatTime(pass.result.time)}`, `Today's the day! Your class is at ${formatTime(pass.result.time)}`)}</strong>
+          <span>{soon ?? t('Llega 10 minutitos antes y trae agua y muchas ganas.', 'Get there 10 minutes early and bring water and lots of energy.')}</span>
         </p>
       </div>
     );
@@ -144,7 +144,7 @@ export default function PassView({ pass, config, now, fresh = false, onUpdate })
     <section className="pay-first" aria-label={t('Pago', 'Payment')}>
       {!fresh && (
         <p className="pay-first-lead">
-          <strong>{t('Te falta pagar para asegurar tu lugar.', 'Your spot is on hold until you pay.')}</strong>{' '}
+          <strong>{t('Tu lugar te está esperando, solo falta tu pago.', 'Your spot is waiting for you, all that\'s missing is your payment.')}</strong>{' '}
           {t('Paga por Zelle y luego toca «Ya pagué».', 'Pay via Zelle, then tap "I\'ve paid".')}
         </p>
       )}
@@ -181,7 +181,7 @@ export default function PassView({ pass, config, now, fresh = false, onUpdate })
         flavor={flavor}
       />
       <p className="pass-hint">
-        {t('Toma captura y muéstralo al llegar al estudio.', 'Take a screenshot and show it when you arrive.')}
+        {t('Tómale captura y enséñalo al llegar. ¡Te esperamos!', 'Take a screenshot and show it when you arrive. See you there!')}
       </p>
       {!needsPayment && !isOff && payment}
       <SavePass code={result.code} />

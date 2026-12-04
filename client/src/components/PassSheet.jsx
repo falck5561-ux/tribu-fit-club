@@ -1,4 +1,3 @@
-import { AnimatePresence, motion } from 'framer-motion';
 import { useRef, useState } from 'react';
 import { api } from '../lib/api.js';
 import { formatDateShort, formatTime } from '../lib/dates.js';
@@ -113,13 +112,11 @@ function FindPass({ initialCode, studioWhatsapp, onFound, now, formId }) {
           />
         </div>
       </div>
-      <AnimatePresence>
-        {error && (
-          <motion.p className="form-error" role="alert" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
-            {error}
-          </motion.p>
-        )}
-      </AnimatePresence>
+      {error && (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
+      )}
       <button type="submit" className="button button-primary button-wide" disabled={sending}>
         {sending ? t('Buscando…', 'Looking…') : t('Ver mi pase', 'Show my pass')}
       </button>

@@ -4,6 +4,7 @@ import { DAY_NAMES, WEEK_ORDER, formatDateLong, formatDayMonth, parseISO, splitT
 import { t } from '../lib/i18n.js';
 import { spotsLeft } from '../lib/hooks.js';
 import { listNames } from '../lib/links.js';
+import ClassFilter from './ClassFilter.jsx';
 import { RevealTitle } from './Effects.jsx';
 import { DisciplineIcon } from './Icons.jsx';
 
@@ -151,7 +152,9 @@ function AgendaCard({ slot, discipline, taken, windowDays, onBook }) {
   );
 }
 
-export default function Schedule({ slots, disciplines, taken, windowDays, onBook }) {
+export default function Schedule({ slots: allSlots, disciplines, taken, windowDays, onBook }) {
+  const [only, setOnly] = useState(null);
+  const slots = useMemo(() => (only ? allSlots.filter((slot) => slot.discipline === only) : allSlots), [allSlots, only]);
   // Próxima clase con lugares (si todas las próximas están llenas, la primera)
   const next = useMemo(() => {
     const options = slots
@@ -192,6 +195,14 @@ export default function Schedule({ slots, disciplines, taken, windowDays, onBook
           <NextClass next={next} discipline={disciplines.find((d) => d.slug === next.slot.discipline)} taken={taken} onBook={onBook} />
         )}
 
+        <ClassFilter
+          disciplines={disciplines}
+          slots={allSlots}
+          value={only}
+          onChange={setOnly}
+          label={t('Ver el horario de una clase', 'Show the schedule for one class')}
+        />
+
         <motion.div
           className="agenda"
           initial={{ opacity: 0, y: 24 }}
@@ -219,7 +230,11 @@ export default function Schedule({ slots, disciplines, taken, windowDays, onBook
                   ))}
                 </ul>
               ) : (
-                <p className="agenda-rest">{t('Día de descanso', 'Rest day')}</p>
+                <p className="agenda-rest">
+                  {only
+                    ? t(`Sin ${disciplines.find((d) => d.slug === only)?.name ?? 'esta clase'} este día`, `No ${disciplines.find((d) => d.slug === only)?.name ?? 'class'} this day`)
+                    : t('Día de descanso', 'Rest day')}
+                </p>
               )}
             </section>
           ))}

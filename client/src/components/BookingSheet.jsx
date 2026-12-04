@@ -1,4 +1,3 @@
-import { AnimatePresence, motion } from 'framer-motion';
 import { useMemo, useRef, useState } from 'react';
 import { api } from '../lib/api.js';
 import { DAY_NAMES, formatDateLong, formatDateShort, formatTime, sortByWeek, upcomingDates } from '../lib/dates.js';
@@ -8,6 +7,7 @@ import { formatPhone, whatsappLink } from '../lib/links.js';
 import { buildReservationMessage } from '../lib/message.js';
 import { flavorLabel, passFromServer } from '../lib/passes.js';
 import { PHONE_COUNTRIES, cleanName, isEmail, phoneFromParts } from '../lib/validation.js';
+import ClassFilter from './ClassFilter.jsx';
 import { Confetti } from './Effects.jsx';
 import { BackIcon, ChatIcon, CheckIcon, ColdIcon, CopyIcon, HotIcon } from './Icons.jsx';
 import PassView from './PassView.jsx';
@@ -30,12 +30,6 @@ function WhatsAppText({ text }) {
     </span>
   ));
 }
-
-const stepVariants = {
-  enter: (direction) => ({ x: direction > 0 ? 44 : -44, opacity: 0 }),
-  center: { x: 0, opacity: 1 },
-  exit: (direction) => ({ x: direction > 0 ? -44 : 44, opacity: 0 }),
-};
 
 export default function BookingSheet({ config, taken, now, initial, onClose, onBooked, onRefresh, onPassUpdate }) {
   const { studio, slots, disciplines, flavors } = config;
@@ -73,7 +67,8 @@ export default function BookingSheet({ config, taken, now, initial, onClose, onB
     };
   });
   const [step, setStep] = useState(0);
-  const [direction, setDirection] = useState(1);
+  // 0 = recién abierta (sin animación); 1 = avanzó; -1 = regresó
+  const [direction, setDirection] = useState(0);
   const [touched, setTouched] = useState({});
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
@@ -81,6 +76,9 @@ export default function BookingSheet({ config, taken, now, initial, onClose, onB
   const [copied, setCopied] = useState(false);
 
   const selected = options.find((o) => o.slot.id === form.slotId);
+  // Si llegó desde una clase ("Quiero mi lugar en Jump"), primero ve solo esa clase
+  const [only, setOnly] = useState(() => slots.find((slot) => slot.id === initial?.slotId)?.discipline ?? null);
+  const shownOptions = only ? options.filter((o) => o.slot.discipline === only) : options;
   const flavor = flavors.find((f) => f.id === form.flavorId);
 
   const country = PHONE_COUNTRIES.find((item) => item.id === form.country) ?? PHONE_COUNTRIES[0];
@@ -108,6 +106,12 @@ export default function BookingSheet({ config, taken, now, initial, onClose, onB
   function update(patch) {
     setForm((current) => ({ ...current, ...patch }));
     setError('');
+  }
+
+  // Si filtra a otra clase, la que tenía elegida queda oculta: se la quitamos para no reservar algo que no ve
+  function chooseOnly(slug) {
+    setOnly(slug);
+    if (slug && selected && selected.slot.discipline !== slug) update({ slotId: null, date: null });
   }
 
   function goTo(next) {
@@ -195,24 +199,18 @@ export default function BookingSheet({ config, taken, now, initial, onClose, onB
           ))}
         </ol>
         <div className="stepper-track" aria-hidden="true">
-          <motion.span
-            className="stepper-fill"
-            animate={{ width: `${((step + 1) / STEP_LABELS.length) * 100}%` }}
-            transition={{ type: 'spring', stiffness: 200, damping: 30 }}
-          />
+          <span className="stepper-fill" style={{ width: `${((step + 1) / STEP_LABELS.length) * 100}%` }} />
         </div>
       </>
     ) : null;
 
   const foot = (
     <>
-      <AnimatePresence>
-        {error && (
-          <motion.p className="form-error" role="alert" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
-            {error}
-          </motion.p>
-        )}
-      </AnimatePresence>
+      {error && (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
+      )}
       {step < 3 ? (
         <div className="sheet-actions">
           {step > 0 && (
@@ -246,26 +244,31 @@ export default function BookingSheet({ config, taken, now, initial, onClose, onB
   return (
     <Sheet
       ref={bodyRef}
-      title={step === 3 ? t('¡Clase reservada!', 'Class booked!') : t('Reserva tu clase', 'Book your class')}
+      title={
+        step === 3 && booked
+          ? t(`¡Te esperamos, ${booked.person.fullName.split(' ')[0]}!`, `See you there, ${booked.person.fullName.split(' ')[0]}!`)
+          : t('Reserva tu clase', 'Book your class')
+      }
       titleId="reserva-titulo"
       onClose={onClose}
       head={head}
       foot={foot}
     >
-      <AnimatePresence mode="wait" custom={direction} initial={false}>
-        <motion.div
-          key={step}
-          custom={direction}
-          variants={stepVariants}
-          initial="enter"
-          animate="center"
-          exit="exit"
-          transition={{ duration: 0.24, ease: [0.2, 0.7, 0.2, 1] }}
-        >
+      {/* Cada paso entra con una animación de CSS: si el teléfono no la corre, el paso igual se ve */}
+      <div key={step} className={`step-pane ${direction > 0 ? 'enter-next' : direction < 0 ? 'enter-back' : ''}`}>
           {step === 0 && (
             <div className="pick-list">
-              <p className="step-intro">{t('¿Qué clase se te antoja? Elige el día que mejor te quede.', 'Which class are you in the mood for? Pick the day that works best.')}</p>
-              {options.map(({ slot, discipline, dates }) => (
+              <p className="step-intro">
+                {t('¿Qué se te antoja sudar hoy? Elige tu clase y el día que mejor te quede.', 'What do you feel like sweating today? Pick your class and the day that works best.')}
+              </p>
+              <ClassFilter
+                disciplines={disciplines}
+                slots={slots}
+                value={only}
+                onChange={chooseOnly}
+                label={t('Ver solo una clase', 'Show only one class')}
+              />
+              {shownOptions.map(({ slot, discipline, dates }) => (
                 <fieldset key={slot.id} className={`pick-group tone-${slot.discipline}`}>
                   <legend>
                     <span className="dot" aria-hidden="true" />
@@ -290,9 +293,6 @@ export default function BookingSheet({ config, taken, now, initial, onClose, onB
                           aria-pressed={isSelected}
                           onClick={() => update({ slotId: slot.id, date })}
                         >
-                          {isSelected && (
-                            <motion.span layoutId="date-chip-bg" className="chip-bg" transition={{ type: 'spring', stiffness: 480, damping: 38 }} />
-                          )}
                           <span className="date-chip-date">{formatDateShort(date)}</span>
                           <span className="date-chip-left">
                             {left === 0
@@ -327,7 +327,6 @@ export default function BookingSheet({ config, taken, now, initial, onClose, onB
                         className={isSelected ? 'is-selected' : ''}
                         onClick={() => update({ tea: value })}
                       >
-                        {isSelected && <motion.span layoutId="tea-bg" className="chip-bg" transition={{ type: 'spring', stiffness: 480, damping: 38 }} />}
                         <Icon size={20} />
                         {label}
                       </button>
@@ -338,7 +337,7 @@ export default function BookingSheet({ config, taken, now, initial, onClose, onB
 
               <div className="field-group">
                 <p className="field-label" id="sabor-label">
-                  {t('Elige el sabor de tu batido de proteína', 'Pick your protein shake flavor')}
+                  {t('¿De qué sabor quieres tu batido de proteína al terminar?', 'Which protein shake flavor do you want after class?')}
                 </p>
                 <div className="flavor-grid" role="group" aria-labelledby="sabor-label">
                   {flavors.map((item) => {
@@ -497,8 +496,8 @@ export default function BookingSheet({ config, taken, now, initial, onClose, onB
               <Confetti />
               <p className="success-lead">
                 {t(
-                  `¡Qué emoción! Tu lugar en ${booked.result.discipline} ya está apartado. Para que sea tuyo, paga aquí por Zelle y toca «Ya pagué».`,
-                  `So exciting! Your spot in ${booked.result.discipline} is on hold. To make it yours, pay here via Zelle and tap "I've paid".`,
+                  `¡Ya tienes lugar en ${booked.result.discipline}! Solo falta un paso para que sea 100% tuyo: paga aquí por Zelle y toca «Ya pagué».`,
+                  `You've got a spot in ${booked.result.discipline}! One last step to make it 100% yours: pay here via Zelle and tap "I've paid".`,
                 )}
               </p>
               <PassView pass={booked} config={config} now={now} fresh onUpdate={onPassUpdate} />
@@ -510,8 +509,8 @@ export default function BookingSheet({ config, taken, now, initial, onClose, onB
                 </div>
                 <p className="wa-hint">
                   {t(
-                    'Mándalo para que el enlace a tu pase se quede en tu WhatsApp.',
-                    'Send it so the link to your pass stays in your WhatsApp.',
+                    'Mándanoslo y así el enlace a tu pase se queda guardado en tu WhatsApp.',
+                    'Send it to us and the link to your pass stays saved in your WhatsApp.',
                   )}
                 </p>
                 <p className="wa-bubble">
@@ -524,8 +523,7 @@ export default function BookingSheet({ config, taken, now, initial, onClose, onB
               </section>
             </div>
           )}
-        </motion.div>
-      </AnimatePresence>
+      </div>
     </Sheet>
   );
 }

@@ -54,18 +54,10 @@ export function ThemeToggle({ theme, onToggle }) {
   const nextLabel = theme === 'dark' ? t('Cambiar a modo claro', 'Switch to light mode') : t('Cambiar a modo oscuro', 'Switch to dark mode');
   return (
     <button type="button" className="icon-button" onClick={onToggle} aria-label={nextLabel} title={nextLabel}>
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.span
-          key={theme}
-          className="icon-button-inner"
-          initial={{ rotate: -90, scale: 0.4, opacity: 0 }}
-          animate={{ rotate: 0, scale: 1, opacity: 1 }}
-          exit={{ rotate: 90, scale: 0.4, opacity: 0 }}
-          transition={{ duration: 0.25 }}
-        >
-          {theme === 'dark' ? <MoonIcon /> : <SunIcon />}
-        </motion.span>
-      </AnimatePresence>
+      {/* Animación solo con CSS: el ícono siempre queda visible aunque la animación no corra */}
+      <span key={theme} className="icon-button-inner icon-spin-in">
+        {theme === 'dark' ? <MoonIcon /> : <SunIcon />}
+      </span>
     </button>
   );
 }
@@ -109,7 +101,7 @@ export default function Navbar({ theme, onToggleTheme, lang, onChangeLang, onBoo
   }, [open]);
 
   const close = () => setOpen(false);
-  const classes = ['nav', scrolled ? 'is-scrolled' : '', (overHero && theme === 'dark') || open ? 'on-dark' : '', open ? 'is-open' : '']
+  const classes = ['nav', scrolled ? 'is-scrolled' : '', overHero || open ? 'on-dark' : '', open ? 'is-open' : '']
     .filter(Boolean)
     .join(' ');
 
