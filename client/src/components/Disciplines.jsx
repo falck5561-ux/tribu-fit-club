@@ -6,7 +6,15 @@ import { prefersReducedMotion } from '../lib/nav.js';
 import { RevealTitle } from './Effects.jsx';
 import { ArrowIcon, BackIcon, DisciplineIcon } from './Icons.jsx';
 
-function ClassCard({ discipline, slots, index, onBook }) {
+// En computadora la rejilla tiene 6 columnas: filas de 3 tarjetas y, si sobran, filas de 2 tarjetas anchas
+function desktopSpan(index, total) {
+  if (total === 1) return 6;
+  const leftover = total % 3;
+  const wideCount = leftover === 2 ? 2 : leftover === 1 ? 4 : 0;
+  return index >= total - wideCount ? 3 : 2;
+}
+
+function ClassCard({ discipline, slots, span = 2, onBook }) {
   const ref = useRef(null);
   const inView = useInView(ref, { once: true, amount: 0.45 });
   const mySlots = sortByWeek(slots.filter((slot) => slot.discipline === discipline.slug));
@@ -19,15 +27,12 @@ function ClassCard({ discipline, slots, index, onBook }) {
   }
 
   return (
-    <motion.article
+    <article
       ref={ref}
-      className={`class-card tone-${discipline.slug}`}
+      className={`class-card tone-${discipline.slug} ${span >= 3 ? 'is-wide' : ''}`}
+      style={{ '--span': span }}
       aria-labelledby={`clase-${discipline.slug}`}
       onPointerMove={handlePointerMove}
-      initial={{ opacity: 0, y: 48 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.15 }}
-      transition={{ duration: 0.7, delay: index * 0.08, ease: [0.2, 0.7, 0.2, 1] }}
     >
       <span className="class-card-art">
         <DisciplineIcon slug={discipline.slug} size={150} strokeWidth={1.4} draw visible={inView} />
@@ -62,7 +67,7 @@ function ClassCard({ discipline, slots, index, onBook }) {
           <p className="class-card-soon">Estamos armando su horario. ¡Muy pronto la abrimos!</p>
         )}
       </div>
-    </motion.article>
+    </article>
   );
 }
 
@@ -106,7 +111,7 @@ export default function Disciplines({ disciplines, slots, onBook }) {
         <div>
           <RevealTitle id="clases-titulo">¿Cómo quieres moverte hoy?</RevealTitle>
           <p className="section-lead">
-            Cinco clases, una misma energía. Desliza para conocerlas y encontrar tu favorita, o tus favoritas.
+            Cinco clases, una misma energía. Encuentra tu favorita, o tus favoritas.
           </p>
         </div>
         <div className="carousel-controls">
@@ -131,18 +136,28 @@ export default function Disciplines({ disciplines, slots, onBook }) {
         </div>
       </div>
 
-      <div
+      <motion.div
         className="class-track"
         ref={trackRef}
         onScroll={handleScroll}
         onKeyDown={handleKeyDown}
         tabIndex={0}
         aria-label="Clases, usa las flechas para moverte"
+        initial={{ opacity: 0, y: prefersReducedMotion() ? 0 : 28 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, amount: 0.12 }}
+        transition={{ duration: 0.7, ease: [0.2, 0.7, 0.2, 1] }}
       >
         {disciplines.map((discipline, index) => (
-          <ClassCard key={discipline.slug} discipline={discipline} slots={slots} index={index} onBook={onBook} />
+          <ClassCard
+            key={discipline.slug}
+            discipline={discipline}
+            slots={slots}
+            span={desktopSpan(index, disciplines.length)}
+            onBook={onBook}
+          />
         ))}
-      </div>
+      </motion.div>
 
       <div className="class-dots" role="group" aria-label="Elegir clase">
         {disciplines.map((discipline, index) => (

@@ -1,7 +1,8 @@
 import { motion, useMotionValue, useReducedMotion, useScroll, useSpring, useTransform } from 'framer-motion';
 import { useRef } from 'react';
 import { scrollToSection } from '../lib/nav.js';
-import { DisciplineIcon } from './Icons.jsx';
+import { DisciplineIcon, PinIcon } from './Icons.jsx';
+import { splitAddress } from '../lib/links.js';
 import { TribuMark } from './Logo.jsx';
 
 const SIGN_ITEMS = [
@@ -16,7 +17,8 @@ const SIGN_ITEMS = [
 // El letrero se "enciende" al cargar, como la luz de fondo del letrero del estudio
 const LIGHT_TIMING = { duration: 1.25, delay: 0.35, times: [0, 0.18, 0.3, 0.52, 0.66, 1], ease: 'linear' };
 
-export default function Hero({ price = 20, onBook }) {
+export default function Hero({ price = 20, address, onBook }) {
+  const [street, city] = splitAddress(address);
   const reduce = useReducedMotion();
   const sectionRef = useRef(null);
   const pointerX = useMotionValue(0);
@@ -117,7 +119,7 @@ export default function Hero({ price = 20, onBook }) {
           className="hero-copy"
           initial={{ opacity: 0, y: reduce ? 0 : 16 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: reduce ? 0 : 1.75, duration: 0.7 }}
+          transition={{ delay: reduce ? 0 : 1.3, duration: 0.7 }}
         >
           <p className="hero-tagline">Tu momento de moverte empieza aquí.</p>
           <p className="hero-lead">
@@ -132,6 +134,22 @@ export default function Hero({ price = 20, onBook }) {
               Ver horarios
             </button>
           </div>
+          {street && (
+            <a
+              className="hero-where"
+              href="#visitanos"
+              onClick={(event) => {
+                event.preventDefault();
+                scrollToSection('visitanos');
+              }}
+            >
+              <PinIcon size={18} />
+              <span>
+                {street}
+                {city && <span className="hero-where-city">, {city.replace(/\s*\d{5}$/, '').replace(/,\s*[A-Z]{2}$/, '')}</span>}
+              </span>
+            </a>
+          )}
         </motion.div>
       </motion.div>
 

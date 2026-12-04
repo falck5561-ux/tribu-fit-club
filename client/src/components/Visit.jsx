@@ -32,7 +32,6 @@ function MapArt() {
         <rect x="496" y="168" width="130" height="80" rx="10" />
         <rect x="402" y="300" width="224" height="48" rx="10" />
       </g>
-      <path className="map-park" d="M356 118c28-14 70-10 92 6 20 15 12 46-10 58-26 14-66 12-88-4-20-15-18-48 6-60z" />
       <g className="map-road">
         <path d="M0 128H640" />
         <path d="M0 244H640" />

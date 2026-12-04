@@ -110,7 +110,7 @@ export default function App() {
             onOpenPass={openPass}
           />
           <main>
-            <Hero price={price} onBook={openBooking} />
+            <Hero price={price} address={config?.studio?.address} onBook={openBooking} />
             <Motivation />
             {status === 'error' && <ErrorBand message={error} onRetry={reload} />}
             {status === 'loading' && !config && <LoadingBand />}

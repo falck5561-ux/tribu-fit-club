@@ -8,9 +8,41 @@ import pg from 'pg';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const dbDir = path.resolve(here, '../../db');
+
+function fail(message) {
+  console.error(`No se pudo preparar la base de datos: ${message}`);
+  process.exit(1);
+}
+
+// Explica el error aunque venga sin mensaje (por ejemplo, cuando no hay a dónde conectarse)
+function describe(error) {
+  const parts = [error?.message, error?.code].filter(Boolean);
+  if (Array.isArray(error?.errors)) {
+    for (const inner of error.errors) parts.push(`${inner.code || ''} ${inner.address || ''}:${inner.port || ''}`.trim());
+  }
+  return parts.join(' | ') || String(error);
+}
+
+const url = (process.env.DATABASE_URL || '').trim();
+if (!url) {
+  fail('la variable DATABASE_URL está vacía o no existe en este servicio. Pega ahí la cadena de conexión de Neon.');
+}
+if (!/^postgres(ql)?:\/\//.test(url)) {
+  fail('DATABASE_URL debe empezar con postgresql:// (revisa que no tenga «psql», comillas ni espacios).');
+}
+
+let host = 'desconocido';
+try {
+  host = new URL(url).hostname;
+} catch {
+  fail('DATABASE_URL no tiene un formato válido. Cópiala de nuevo desde Neon (Conectar → Connection string).');
+}
+console.log(`Conectando a la base de datos en ${host}…`);
+
 const client = new pg.Client({
-  connectionString: process.env.DATABASE_URL,
+  connectionString: url,
   ssl: process.env.DATABASE_SSL === 'true' ? { rejectUnauthorized: process.env.DATABASE_SSL_STRICT !== 'false' } : undefined,
+  connectionTimeoutMillis: 20_000,
 });
 
 try {
@@ -19,15 +51,19 @@ try {
   if (rows[0].existing) {
     console.log('La base ya tiene las tablas de Tribu. No se cambió nada.');
   } else {
+    // Todo o nada: si algo falla, no quedan tablas a medias
+    await client.query('BEGIN');
     for (const file of ['schema.sql', 'seed.sql']) {
       await client.query(await readFile(path.join(dbDir, file), 'utf8'));
       console.log(`✓ ${file}`);
     }
+    await client.query('COMMIT');
     console.log('Base de datos lista.');
   }
 } catch (error) {
-  console.error('No se pudo preparar la base de datos:', error.message);
+  await client.query('ROLLBACK').catch(() => {});
+  console.error(`No se pudo preparar la base de datos (${host}): ${describe(error)}`);
   process.exitCode = 1;
 } finally {
-  await client.end();
+  await client.end().catch(() => {});
 }
