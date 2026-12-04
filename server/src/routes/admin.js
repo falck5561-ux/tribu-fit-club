@@ -11,7 +11,7 @@ import {
   sessionFingerprint,
   verifyPassword,
 } from '../auth.js';
-import { RELEASE_HOUR_OPTIONS, bookingSettings, releaseExpiredSoon, releaseUnpaid } from '../booking.js';
+import { RELEASE_HOUR_OPTIONS, bookingSettings, releaseExpiredSoon, resetNow, saveBookingSettings } from '../booking.js';
 import { query, withTransaction } from '../db.js';
 import { HttpError, addDays, makeReservationCode, todayIn, weekdayOf } from '../utils.js';
 import { isoDate, reservationInput } from '../validation.js';
@@ -519,6 +519,11 @@ function slotConflict(error, weekday, time) {
 
 router.get('/schedule', requireAdmin, async (req, res, next) => {
   try {
+    // Si el reinicio automático está encendido y nunca ha corrido, la cuenta de días empieza hoy
+    const settings = await bookingSettings();
+    if (settings.resetEnabled && !settings.lastResetAt) {
+      await saveBookingSettings({ ...settings, lastResetAt: new Date().toISOString() });
+    }
     res.json(await scheduleData());
   } catch (error) {
     next(error);
@@ -692,33 +697,39 @@ router.patch('/disciplines/:slug', requireAdmin, async (req, res, next) => {
   }
 });
 
+const days1to30 = z.number().int().min(1, 'Elige de 1 a 30 días.').max(30, 'Elige de 1 a 30 días.');
+
+// Se puede mandar solo lo que cambió: lo demás se queda como estaba
 router.put('/booking-settings', requireAdmin, async (req, res, next) => {
   try {
-    const value = z
+    const changes = z
       .object({
-        windowDays: z.number().int().min(1, 'Elige de 1 a 30 días.').max(30, 'Elige de 1 a 30 días.'),
+        windowDays: days1to30.optional(),
         releaseHours: z
           .number()
           .int()
-          .refine((hours) => RELEASE_HOUR_OPTIONS.includes(hours), 'Elige una de las opciones.'),
+          .refine((hours) => RELEASE_HOUR_OPTIONS.includes(hours), 'Elige una de las opciones.')
+          .optional(),
+        resetEnabled: z.boolean().optional(),
+        resetEveryDays: days1to30.optional(),
       })
       .strict()
       .parse(req.body ?? {});
-    await query(
-      `INSERT INTO settings (key, value) VALUES ('booking', $1::jsonb)
-       ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
-      [JSON.stringify(value)],
-    );
+    const current = await bookingSettings();
+    const wanted = { ...current, ...changes };
+    // Al encender el reinicio automático, la cuenta de días empieza hoy
+    if (wanted.resetEnabled && !current.resetEnabled) wanted.lastResetAt = new Date().toISOString();
+    await saveBookingSettings(wanted);
     res.json(await scheduleData());
   } catch (error) {
     next(error);
   }
 });
 
-// «Liberar ahora»: cancela todas las reservas sin pagar de clases que aún no pasan
+// «Reiniciar cupos ahora»: cancela todas las reservas sin pagar de clases que aún no pasan
 router.post('/release-unpaid', requireAdmin, async (req, res, next) => {
   try {
-    const released = await releaseUnpaid();
+    const released = await resetNow();
     res.json({ released, ...(await scheduleData()) });
   } catch (error) {
     next(error);

@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { useEffect, useMemo, useState } from 'react';
-import { DAY_NAMES, formatDateLong, formatDateShort, parseISO, sortByWeek, splitTime, upcomingDates } from '../lib/dates.js';
+import { DAY_NAMES, WEEK_ORDER, formatDateLong, formatDateShort, parseISO, splitTime, upcomingDates } from '../lib/dates.js';
 import { spotsLeft } from '../lib/hooks.js';
 import { listNames } from '../lib/links.js';
 import { RevealTitle } from './Effects.jsx';
@@ -97,9 +97,53 @@ function NextClass({ next, discipline, taken, onBook }) {
   );
 }
 
-export default function Schedule({ slots, disciplines, taken, windowDays, onBook }) {
-  const ordered = sortByWeek(slots);
+/** "Puedes reservar hasta con 3 semanas de anticipación" o "con 10 días" */
+function windowText(days) {
+  if (days % 7 === 0) {
+    const weeks = days / 7;
+    return `${weeks} ${weeks === 1 ? 'semana' : 'semanas'}`;
+  }
+  return `${days} ${days === 1 ? 'día' : 'días'}`;
+}
 
+function AgendaCard({ slot, discipline, taken, windowDays, onBook }) {
+  const [date] = upcomingDates(slot, windowDays, 1);
+  const left = date ? spotsLeft(slot, date, taken) : 0;
+  const { time, period } = splitTime(slot.time);
+  const coaches = slot.coach ? [slot.coach] : discipline?.coaches ?? [];
+  const tone = left === 0 ? 'is-full' : left <= 3 ? 'is-low' : '';
+
+  return (
+    <li className={`agenda-card tone-${slot.discipline} ${left === 0 ? 'is-closed' : ''}`}>
+      <p className="agenda-time">
+        {time}
+        <span>{period}</span>
+      </p>
+      <div className="agenda-info">
+        <p className="agenda-class">
+          <span className="slot-badge">
+            <DisciplineIcon slug={slot.discipline} size={18} strokeWidth={3.2} />
+            {discipline?.name}
+          </span>
+        </p>
+        {coaches.length > 0 && <p className="agenda-coach">con {listNames(coaches, 'o')}</p>}
+        <p className={`agenda-spots ${tone}`}>{date ? spotsLabel(left) : 'Sin fechas abiertas'}</p>
+      </div>
+      <button
+        type="button"
+        className="button button-outline button-small agenda-book"
+        disabled={!date || left === 0}
+        onClick={() => onBook({ slotId: slot.id, date })}
+        aria-label={`Reservar ${discipline?.name} del ${DAY_NAMES[slot.weekday].toLowerCase()} ${time} ${period}`}
+      >
+        {left === 0 && date ? 'Llena' : 'Reservar'}
+      </button>
+    </li>
+  );
+}
+
+export default function Schedule({ slots, disciplines, taken, windowDays, onBook }) {
+  // Próxima clase con lugares (si todas las próximas están llenas, la primera)
   const next = useMemo(() => {
     const options = slots
       .map((slot) => {
@@ -108,8 +152,19 @@ export default function Schedule({ slots, disciplines, taken, windowDays, onBook
       })
       .filter(Boolean)
       .sort((a, b) => a.start - b.start);
-    return options[0] ?? null;
-  }, [slots, windowDays]);
+    return options.find((option) => spotsLeft(option.slot, option.date, taken) > 0) ?? options[0] ?? null;
+  }, [slots, windowDays, taken]);
+
+  // Semana de lunes a domingo; en computadora cada día es una columna
+  const week = useMemo(
+    () =>
+      WEEK_ORDER.map((day) => {
+        const daySlots = slots.filter((slot) => slot.weekday === day).sort((a, b) => a.time.localeCompare(b.time));
+        const [firstDate] = daySlots.length ? upcomingDates(daySlots[0], windowDays, 1) : [];
+        return { day, slots: daySlots, date: firstDate };
+      }),
+    [slots, windowDays],
+  );
 
   return (
     <section className="band" id="horarios" aria-labelledby="horarios-titulo">
@@ -117,8 +172,7 @@ export default function Schedule({ slots, disciplines, taken, windowDays, onBook
         <div className="section-head">
           <RevealTitle id="horarios-titulo">Hay un lugar esperándote</RevealTitle>
           <p className="section-lead">
-            Elige tu horario y asegura tu clase favorita. Puedes reservar hasta con {Math.round(windowDays / 7)} semanas de
-            anticipación.
+            Elige tu horario y asegura tu clase favorita. Puedes reservar hasta con {windowText(windowDays)} de anticipación.
           </p>
         </div>
 
@@ -126,59 +180,38 @@ export default function Schedule({ slots, disciplines, taken, windowDays, onBook
           <NextClass next={next} discipline={disciplines.find((d) => d.slug === next.slot.discipline)} taken={taken} onBook={onBook} />
         )}
 
-        <ul className="slot-list">
-          {ordered.map((slot, index) => {
-            const discipline = disciplines.find((d) => d.slug === slot.discipline);
-            const [date] = upcomingDates(slot, windowDays, 1);
-            const left = date ? spotsLeft(slot, date, taken) : 0;
-            const { time, period } = splitTime(slot.time);
-            const coaches = slot.coach ? [slot.coach] : discipline?.coaches ?? [];
-            return (
-              <motion.li
-                key={slot.id}
-                className={`slot tone-${slot.discipline}`}
-                initial={{ opacity: 0, x: -24 }}
-                whileInView={{ opacity: 1, x: 0 }}
-                viewport={{ once: true, amount: 0.4 }}
-                transition={{ duration: 0.5, delay: index * 0.05 }}
-              >
-                <p className="slot-time">
-                  <span className="slot-clock">{time}</span>
-                  <span className="slot-period">{period}</span>
-                </p>
-                <div className="slot-info">
-                  <p className="slot-day">{DAY_NAMES[slot.weekday]}</p>
-                  <p className="slot-class">
-                    <span className="slot-badge">
-                      <DisciplineIcon slug={slot.discipline} size={20} strokeWidth={3.2} />
-                      {discipline?.name}
-                    </span>
-                    {coaches.length > 0 && <span className="slot-coach">con {listNames(coaches, 'o')}</span>}
-                  </p>
-                </div>
-                <p className={`slot-spots ${left === 0 ? 'is-full' : left <= 3 ? 'is-low' : ''}`}>
-                  {date ? (
-                    <>
-                      <span>{formatDateShort(date)}</span>
-                      <strong>{spotsLabel(left)}</strong>
-                    </>
-                  ) : (
-                    <strong>Sin fechas abiertas</strong>
-                  )}
-                </p>
-                <button
-                  type="button"
-                  className="button button-outline"
-                  disabled={!date || left === 0}
-                  onClick={() => onBook({ slotId: slot.id })}
-                  aria-label={`Reservar ${discipline?.name} del ${DAY_NAMES[slot.weekday].toLowerCase()}`}
-                >
-                  Reservar
-                </button>
-              </motion.li>
-            );
-          })}
-        </ul>
+        <motion.div
+          className="agenda"
+          initial={{ opacity: 0, y: 24 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.15 }}
+          transition={{ duration: 0.6, ease: [0.2, 0.7, 0.2, 1] }}
+        >
+          {week.map(({ day, slots: daySlots, date }) => (
+            <section key={day} className={`agenda-day ${daySlots.length ? '' : 'is-empty'}`} aria-label={DAY_NAMES[day]}>
+              <h3 className="agenda-day-head">
+                <span>{DAY_NAMES[day]}</span>
+                {date && <small>{formatDateShort(date)}</small>}
+              </h3>
+              {daySlots.length ? (
+                <ul>
+                  {daySlots.map((slot) => (
+                    <AgendaCard
+                      key={slot.id}
+                      slot={slot}
+                      discipline={disciplines.find((d) => d.slug === slot.discipline)}
+                      taken={taken}
+                      windowDays={windowDays}
+                      onBook={onBook}
+                    />
+                  ))}
+                </ul>
+              ) : (
+                <p className="agenda-rest">Día de descanso</p>
+              )}
+            </section>
+          ))}
+        </motion.div>
       </div>
     </section>
   );

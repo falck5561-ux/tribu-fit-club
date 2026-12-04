@@ -131,8 +131,35 @@ function demoCatalog() {
       };
     }),
     disciplines: DEMO_CONFIG.disciplines.map(({ slug, coaches, capacity }) => ({ slug, coaches: [...coaches], capacity })),
-    booking: { windowDays: DEMO_CONFIG.bookingWindowDays, releaseHours: 12 },
+    booking: { windowDays: DEMO_CONFIG.bookingWindowDays, releaseHours: 12, resetEnabled: true, resetEveryDays: 7, lastResetAt: null },
   };
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Ajustes de reservas con valores de fábrica y la fecha del próximo reinicio */
+function demoBooking(catalog = demoCatalog()) {
+  const booking = {
+    windowDays: 21,
+    releaseHours: 12,
+    resetEnabled: true,
+    resetEveryDays: 7,
+    lastResetAt: null,
+    ...catalog.booking,
+  };
+  return {
+    ...booking,
+    nextResetAt:
+      booking.resetEnabled && booking.lastResetAt
+        ? new Date(Date.parse(booking.lastResetAt) + booking.resetEveryDays * DAY_MS).toISOString()
+        : null,
+  };
+}
+
+function demoSaveBooking(booking) {
+  const { nextResetAt, ...stored } = booking;
+  const catalog = demoCatalog();
+  demoSaveCatalog({ ...catalog, booking: stored });
 }
 
 function demoSaveCatalog(catalog) {
@@ -156,8 +183,8 @@ function demoPublicConfig() {
   const catalog = demoCatalog();
   return {
     ...structuredClone(DEMO_CONFIG),
-    bookingWindowDays: catalog.booking.windowDays,
-    releaseHours: catalog.booking.releaseHours,
+    bookingWindowDays: demoBooking(catalog).windowDays,
+    releaseHours: demoBooking(catalog).releaseHours,
     disciplines: DEMO_CONFIG.disciplines.map((item) => demoDiscipline(item.slug, catalog)),
     slots: catalog.slots
       .filter((slot) => slot.active && !slot.archived)
@@ -186,8 +213,16 @@ function demoRelease(olderThanHours) {
 }
 
 function demoReleaseExpired() {
-  const { releaseHours } = demoCatalog().booking;
-  if (releaseHours > 0) demoRelease(releaseHours);
+  const booking = demoBooking();
+  if (booking.releaseHours > 0) demoRelease(booking.releaseHours);
+  // Reinicio automático de cupos cada N días (a quien reservó hace menos de 2 horas no se le quita)
+  if (booking.resetEnabled) {
+    if (!booking.lastResetAt) demoSaveBooking({ ...booking, lastResetAt: new Date(Date.now()).toISOString() });
+    else if (Date.now() >= Date.parse(booking.nextResetAt)) {
+      demoSaveBooking({ ...booking, lastResetAt: new Date(Date.now()).toISOString() });
+      demoRelease(2);
+    }
+  }
 }
 
 function demoScheduleData() {
@@ -210,7 +245,7 @@ function demoScheduleData() {
       const { slug, name, coaches, capacity } = demoDiscipline(item.slug, catalog);
       return { slug, name, coaches, capacity };
     }),
-    booking: catalog.booking,
+    booking: demoBooking(catalog),
     pendingUpcoming: list.filter((row) => row.status === 'pendiente' && !row.checkedInAt && row.date >= today).length,
     releaseHourOptions: RELEASE_HOUR_OPTIONS,
   };
@@ -285,7 +320,7 @@ async function demoReserve(rawInput) {
   const today = todayISO();
   if (!slot || !slot.active || slot.archived || !flavor) throw new Error('Esa clase ya no está disponible.');
   if (parseISO(input.date).getDay() !== slot.weekday) throw new Error('La fecha no coincide con el día de esa clase.');
-  const { windowDays } = catalog.booking;
+  const { windowDays } = demoBooking(catalog);
   if (input.date < today || input.date > addDaysISO(today, windowDays)) {
     throw new Error(`Solo se puede reservar dentro de los próximos ${windowDays} días.`);
   }
@@ -668,6 +703,7 @@ export const api = {
       if (isDemo()) {
         await wait(200);
         demoRequireAdmin(demoSession(token));
+        demoReleaseExpired();
         return demoScheduleData();
       }
       return request('/api/admin/schedule', { token });
@@ -766,9 +802,14 @@ export const api = {
       if (isDemo()) {
         await wait(300);
         demoRequireAdmin(demoSession(token));
-        if (!(value.windowDays >= 1 && value.windowDays <= 30)) throw demoError('Elige de 1 a 30 días.', 400);
-        if (!RELEASE_HOUR_OPTIONS.includes(value.releaseHours)) throw demoError('Elige una de las opciones.', 400);
-        demoSaveCatalog({ ...demoCatalog(), booking: { windowDays: value.windowDays, releaseHours: value.releaseHours } });
+        const current = demoBooking();
+        const wanted = { ...current, ...value };
+        const days = (n) => Number.isInteger(n) && n >= 1 && n <= 30;
+        if (!days(wanted.windowDays) || !days(wanted.resetEveryDays)) throw demoError('Elige de 1 a 30 días.', 400);
+        if (!RELEASE_HOUR_OPTIONS.includes(wanted.releaseHours)) throw demoError('Elige una de las opciones.', 400);
+        // Al encender el reinicio automático, la cuenta de días empieza hoy
+        if (wanted.resetEnabled && !current.resetEnabled) wanted.lastResetAt = new Date(Date.now()).toISOString();
+        demoSaveBooking(wanted);
         return demoScheduleData();
       }
       return request('/api/admin/booking-settings', { method: 'PUT', body: value, token });
@@ -780,6 +821,7 @@ export const api = {
         await wait(400);
         demoRequireAdmin(demoSession(token));
         const released = demoRelease(null);
+        demoSaveBooking({ ...demoBooking(), lastResetAt: new Date(Date.now()).toISOString() });
         return { released, ...demoScheduleData() };
       }
       return request('/api/admin/release-unpaid', { method: 'POST', token });

@@ -8,7 +8,7 @@ export default function Steps({ price = 20, onBook }) {
     { title: 'Elige tu clase', text: 'Escoge el día y la hora que mejor te acomoden.' },
     { title: 'Escoge tus bebidas', text: 'Té frío o caliente y tu sabor favorito de batido.' },
     { title: `Paga $${price} por Zelle`, text: 'Al reservar te damos el código QR y el número para pagar en ese momento.' },
-    { title: 'Manda tu comprobante', text: 'Por WhatsApp, ¡y listo! El lugar es tuyo. Nos vemos en clase.' },
+    { title: 'Toca «Ya pagué»', text: 'En tu pase, con la captura si quieres. En cuanto lo confirmamos, tu lugar es tuyo.' },
   ];
 
   return (

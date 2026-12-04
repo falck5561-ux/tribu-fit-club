@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '../../lib/api.js';
-import { DAY_NAMES, WEEK_ORDER, formatTime } from '../../lib/dates.js';
+import { DAY_NAMES, WEEK_ORDER, formatDateLong, formatTime, toISODate } from '../../lib/dates.js';
 import { listNames } from '../../lib/links.js';
 
 const WINDOW_OPTIONS = Array.from({ length: 30 }, (_, index) => index + 1);
@@ -200,13 +200,17 @@ export default function ScheduleTab({ token, onError, onConfigChange, reload }) 
   const [message, setMessage] = useState('');
   const [booking, setBooking] = useState(null);
 
+  const [loadError, setLoadError] = useState('');
+
   const load = useCallback(async () => {
+    setLoadError('');
     try {
       const result = await api.admin.schedule(token);
       setData(result);
       setBooking(result.booking);
     } catch (requestError) {
-      onError(requestError);
+      if (requestError.status === 401) onError(requestError);
+      else setLoadError(requestError.message);
     }
   }, [token, onError]);
 
@@ -250,10 +254,25 @@ export default function ScheduleTab({ token, onError, onConfigChange, reload }) 
     if (ok) setEditing(null);
   }
 
+  if (loadError) {
+    return (
+      <div className="admin-empty">
+        <p>No se pudo abrir el horario: {loadError}</p>
+        <p className="muted">
+          Si acabas de subir una versión nueva, espera a que termine de publicarse y vuelve a intentar.
+        </p>
+        <button type="button" className="button button-ghost button-small" onClick={load}>
+          Intentar otra vez
+        </button>
+      </div>
+    );
+  }
   if (!data) return <p className="muted">Cargando horario…</p>;
 
   const settingsChanged =
     booking && (booking.windowDays !== data.booking.windowDays || booking.releaseHours !== data.booking.releaseHours);
+  const resetChanged =
+    booking && (booking.resetEnabled !== data.booking.resetEnabled || booking.resetEveryDays !== data.booking.resetEveryDays);
 
   return (
     <section className="schedule-admin" aria-label="Horarios">
@@ -266,8 +285,8 @@ export default function ScheduleTab({ token, onError, onConfigChange, reload }) 
       <div className="schedule-admin-head">
         <h2 className="admin-h2">Horario de la semana</h2>
         {editing !== 'nuevo' && (
-          <button type="button" className="button button-primary button-small" onClick={() => setEditing('nuevo')}>
-            Agregar horario
+          <button type="button" className="button button-primary" onClick={() => setEditing('nuevo')}>
+            Agregar clase al horario
           </button>
         )}
       </div>
@@ -406,12 +425,117 @@ export default function ScheduleTab({ token, onError, onConfigChange, reload }) 
         ))}
       </ul>
 
+      <h2 className="admin-h2">Reinicio de cupos</h2>
+      <div className="reset-card">
+        <p className="muted reset-help">
+          Cada fecha ya empieza con todos sus lugares. El reinicio, además, suelta los lugares de quienes reservaron y no
+          pagaron. A quien ya pagó o tocó «Ya pagué» nunca se le quita su lugar.
+        </p>
+
+        <form
+          className="reset-auto"
+          onSubmit={(event) => {
+            event.preventDefault();
+            run(
+              () => api.admin.saveBookingSettings(token, { resetEnabled: booking.resetEnabled, resetEveryDays: booking.resetEveryDays }),
+              booking.resetEnabled ? `Listo: los cupos se reinician solos cada ${plural(booking.resetEveryDays, 'día', 'días')}.` : 'Listo: el reinicio automático está apagado.',
+            );
+          }}
+        >
+          <label className="switch-row">
+            <input
+              type="checkbox"
+              role="switch"
+              checked={booking.resetEnabled}
+              onChange={(event) => setBooking({ ...booking, resetEnabled: event.target.checked })}
+            />
+            <span className="switch" aria-hidden="true" />
+            <span className="switch-text">
+              <strong>Reiniciar automáticamente</strong>
+              <small>{booking.resetEnabled ? `Encendido, cada ${plural(booking.resetEveryDays, 'día', 'días')}` : 'Apagado'}</small>
+            </span>
+          </label>
+          <div className="field">
+            <label htmlFor="ajuste-reinicio">Cada cuántos días</label>
+            <select
+              id="ajuste-reinicio"
+              disabled={!booking.resetEnabled}
+              value={booking.resetEveryDays}
+              onChange={(event) => setBooking({ ...booking, resetEveryDays: Number(event.target.value) })}
+            >
+              {WINDOW_OPTIONS.map((days) => (
+                <option key={days} value={days}>
+                  {windowLabel(days)}
+                </option>
+              ))}
+            </select>
+          </div>
+          {data.booking.resetEnabled && data.booking.nextResetAt && !resetChanged && (
+            <p className="reset-next">Próximo reinicio: {formatDateLong(toISODate(new Date(data.booking.nextResetAt)))}</p>
+          )}
+          <button type="submit" className="button button-primary" disabled={saving || !resetChanged}>
+            Guardar
+          </button>
+        </form>
+
+        <div className={`reset-now ${confirmRelease ? 'is-confirming' : ''}`}>
+          {confirmRelease ? (
+            <div role="alertdialog" aria-labelledby="reset-pregunta" aria-describedby="reset-detalle">
+              <p id="reset-pregunta" className="reset-question">¿Segura que quieres reiniciar los cupos ahora?</p>
+              <p id="reset-detalle" className="muted">
+                Se liberan {plural(data.pendingUpcoming, 'lugar', 'lugares')} de personas que no han pagado ni avisado. Esto no
+                se puede deshacer.
+              </p>
+              <div className="reset-buttons">
+                <button
+                  type="button"
+                  className="button button-danger"
+                  disabled={saving}
+                  onClick={async () => {
+                    const ok = await run(
+                      () => api.admin.releaseUnpaid(token),
+                      (result) =>
+                        result.released === 0
+                          ? 'Listo: no había lugares sin pagar.'
+                          : `Listo: se ${result.released === 1 ? 'liberó 1 lugar' : `liberaron ${result.released} lugares`}.`,
+                    );
+                    if (ok) {
+                      setConfirmRelease(false);
+                      reload?.();
+                    }
+                  }}
+                >
+                  Sí, reiniciar cupos
+                </button>
+                <button type="button" className="button button-ghost" onClick={() => setConfirmRelease(false)}>
+                  Cancelar
+                </button>
+              </div>
+            </div>
+          ) : (
+            <>
+              <p className="muted">
+                {data.pendingUpcoming > 0
+                  ? `Ahora mismo hay ${plural(data.pendingUpcoming, 'lugar apartado', 'lugares apartados')} sin pago en las próximas clases.`
+                  : 'Ahora mismo no hay lugares apartados sin pago.'}
+              </p>
+              <button type="button" className="button button-primary button-wide" disabled={saving} onClick={() => setConfirmRelease(true)}>
+                Reiniciar cupos ahora
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+
       <h2 className="admin-h2">Reservas</h2>
       <form
         className="booking-settings"
         onSubmit={(event) => {
           event.preventDefault();
-          run(() => api.admin.saveBookingSettings(token, booking), 'Ajustes guardados.');
+          run(
+            () => api.admin.saveBookingSettings(token, { windowDays: booking.windowDays, releaseHours: booking.releaseHours }),
+            'Ajustes guardados.',
+          );
         }}
       >
         <div className="field">
@@ -443,57 +567,12 @@ export default function ScheduleTab({ token, onError, onConfigChange, reload }) 
           </select>
         </div>
         <p className="muted booking-settings-note">
-          Solo se liberan las reservas que no han pagado ni tocado «Ya pagué». A quien ya avisó que pagó nunca se le quita su lugar.
+          Las horas cuentan desde que la persona reserva. A quien ya avisó que pagó nunca se le quita su lugar.
         </p>
         <button type="submit" className="button button-primary" disabled={saving || !settingsChanged}>
-          Guardar ajustes
+          Guardar
         </button>
       </form>
-
-      <div className="release-now">
-        <div>
-          <strong>Liberar lugares ahora</strong>
-          <p className="muted">
-            {data.pendingUpcoming > 0
-              ? `${plural(data.pendingUpcoming, 'reserva próxima no ha', 'reservas próximas no han')} pagado ni avisado.`
-              : 'Todas las reservas próximas ya pagaron o avisaron que pagaron.'}
-          </p>
-        </div>
-        {confirmRelease ? (
-          <div className="slot-confirm" role="group" aria-label="Confirmar">
-            <span>Se cancelan {plural(data.pendingUpcoming, 'reserva', 'reservas')}. ¿Seguir?</span>
-            <button
-              type="button"
-              className="button button-danger button-small"
-              disabled={saving}
-              onClick={async () => {
-                const ok = await run(
-                  () => api.admin.releaseUnpaid(token),
-                  (result) => `Listo: se ${result.released === 1 ? 'liberó 1 lugar' : `liberaron ${result.released} lugares`}.`,
-                );
-                if (ok) {
-                  setConfirmRelease(false);
-                  reload?.();
-                }
-              }}
-            >
-              Sí, liberar
-            </button>
-            <button type="button" className="button button-ghost button-small" onClick={() => setConfirmRelease(false)}>
-              No
-            </button>
-          </div>
-        ) : (
-          <button
-            type="button"
-            className="button button-ghost"
-            disabled={saving || data.pendingUpcoming === 0}
-            onClick={() => setConfirmRelease(true)}
-          >
-            Liberar ahora
-          </button>
-        )}
-      </div>
     </section>
   );
 }

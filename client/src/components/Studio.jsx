@@ -18,7 +18,7 @@ export default function Studio({ disciplines, photo = STUDIO_PHOTO }) {
     for (const discipline of disciplines) {
       for (const name of discipline.coaches || []) {
         if (!map.has(name)) map.set(name, []);
-        map.get(name).push(discipline.name);
+        map.get(name).push({ slug: discipline.slug, name: discipline.name });
       }
     }
     return [...map].map(([name, classes]) => ({ name, classes }));
@@ -54,12 +54,18 @@ export default function Studio({ disciplines, photo = STUDIO_PHOTO }) {
                 viewport={{ once: true }}
                 transition={{ delay: index * 0.08 }}
               >
-                <span className="coach-avatar" aria-hidden="true">
+                <span className={`coach-avatar tone-${coach.classes[0]?.slug}`} aria-hidden="true">
                   {coach.name[0]}
                 </span>
-                <span>
+                <span className="coach-info">
                   <strong>{coach.name}</strong>
-                  <span>{listNames(coach.classes)}</span>
+                  <span className="coach-chips" aria-label={`Da ${listNames(coach.classes.map((item) => item.name))}`}>
+                    {coach.classes.map((item) => (
+                      <span key={item.slug} className={`coach-chip tone-${item.slug}`}>
+                        {item.name}
+                      </span>
+                    ))}
+                  </span>
                 </span>
               </motion.li>
             ))}

@@ -41,8 +41,9 @@ Cada clase cuesta $20 e incluye té (frío o caliente) y batido de proteína (12
     - **Reservas**: búsqueda por nombre, código o teléfono, con filtros, y **descarga para Excel**.
     - **Horarios**: agregar, cambiar, pausar o quitar clases; coaches y cupo de cada clase; con cuántos días de
       anticipación se puede reservar (1 a 30) y en cuántas horas se libera un lugar que no se pagó (o nunca).
-      Botón «Liberar ahora» para soltar de una vez los lugares sin pago. Los cupos se reinician solos: cada fecha
-      tiene sus propios lugares.
+      **Reinicio de cupos**: automático cada N días (1 a 30, encendido cada 7 de fábrica, se puede apagar) y botón
+      «Reiniciar cupos ahora» que pregunta antes de hacerlo. Suelta los lugares de quien no pagó; a quien pagó o
+      tocó «Ya pagué» nunca se le quita. Además, cada fecha tiene sus propios lugares.
     - **Estadísticas**: reservas, ingresos, asistencia, qué clase y qué horario se llenan más, batidos y té más pedidos,
       clientas frecuentes y **«Qué vender más»** (recomendaciones automáticas). También como **reporte en PDF**.
     - **Equipo**: agregar coaches, cambiar contraseñas y quitar o dar acceso.
