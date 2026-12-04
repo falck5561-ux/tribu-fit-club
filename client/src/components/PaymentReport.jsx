@@ -57,10 +57,10 @@ export default function PaymentReport({ code, phone, status, onStatus, releaseHo
         <p>
           {t(
             <>
-              <strong>¡Pago confirmado!</strong> El lugar ya es tuyo. Prepárate para sudar y pasarla increíble.
+              <strong>Pago confirmado.</strong> Tu lugar es oficialmente tuyo. ¡Nos vemos en clase!
             </>,
             <>
-              <strong>Payment confirmed!</strong> The spot is yours. Get ready to sweat and have a blast.
+              <strong>Payment confirmed.</strong> The spot is officially yours. See you in class!
             </>,
           )}
         </p>
@@ -107,13 +107,13 @@ export default function PaymentReport({ code, phone, status, onStatus, releaseHo
   return (
     <section className={`report ${reported ? 'is-reported' : ''}`} aria-labelledby="report-title">
       <h3 id="report-title">
-        {reported ? t('¡Listo, recibimos tu aviso!', 'Got it, we received your notice!') : t('¿Ya pagaste?', 'Already paid?')}
+        {reported ? t('Recibimos tu aviso de pago', 'We got your payment notice') : t('¿Ya pagaste?', 'Already paid?')}
       </h3>
       <p className="report-text">
         {reported
           ? t(
-              'En cuanto veamos tu Zelle en el banco, tu pase cambia a «Pagado». Si nos mandas la captura, lo confirmamos más rápido.',
-              'As soon as we see your Zelle in the bank, your pass changes to "Paid". Send us the screenshot and we\'ll confirm it faster.',
+              'En cuanto veamos tu Zelle en el banco, tu pase cambia a «Pagado». Si quieres, agrega la captura para revisarlo más rápido.',
+              'As soon as we see your Zelle in the bank, your pass changes to "Paid". Add the screenshot if you want us to check it faster.',
             )
           : t(
               `Toca «Ya pagué» para avisarnos. Si agregas la captura de tu Zelle, lo confirmamos más rápido.${

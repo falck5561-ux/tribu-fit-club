@@ -45,8 +45,8 @@ function DrinkScene({ color, tea, bounce }) {
       {/* Batido */}
       <g transform="translate(100 0)">
         <g transform="rotate(14 160 90)">
-          <rect x="150" y="14" width="16" height="160" rx="8" fill="#fff4e8" />
-          <path d="M150 40h16M150 64h16M150 88h16M150 112h16" stroke="#ff7a1f" strokeWidth="7" />
+          <rect x="150" y="14" width="16" height="160" rx="8" fill="#efe0c3" />
+          <path d="M150 40h16M150 64h16M150 88h16M150 112h16" stroke="#c7a36b" strokeWidth="7" />
         </g>
         <g clipPath="url(#shake-clip)">
           <motion.g animate={{ y: bounce % 2 ? [18, 0] : [18.01, 0] }} transition={{ type: 'spring', stiffness: 140, damping: 9 }}>
@@ -66,7 +66,7 @@ function DrinkScene({ color, tea, bounce }) {
         <path d="M40 116Q130 50 220 116Z" fill="rgba(255,255,255,.12)" stroke="rgba(255,255,255,.4)" strokeWidth="2" />
         <rect x="30" y="112" width="200" height="16" rx="8" fill="rgba(255,255,255,.24)" stroke="rgba(255,255,255,.35)" />
         <svg x="88" y="262" width="84" height="54" viewBox="0 0 435 280">
-          <g fill="#fff4e8" opacity=".9">
+          <g fill="#f4e5c8" opacity=".9">
             <path d="M158 5H422L414 21H166Z" />
             <path d="M270 21H315V236L305 275L281 240Z" />
             <path d="M10 125C150 52 350 18 425 250C350 95 190 78 10 125Z" />

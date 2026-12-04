@@ -61,10 +61,10 @@ const html = `<!DOCTYPE html>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tribu Fit Club</title>
-<meta name="theme-color" content="#18214f">
+<meta name="theme-color" content="#221e1a">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@800&family=Marcellus&family=Urbanist:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Marcellus&family=Urbanist:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script>
 (function () {
   var theme;

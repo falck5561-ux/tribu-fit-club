@@ -141,14 +141,14 @@ export class PdfDoc {
     this.current.push(ops.join(' '));
   }
 
-  line(x1, y1, x2, y2, { color = '#ece3d8', width = 0.75 } = {}) {
+  line(x1, y1, x2, y2, { color = '#d9d2c6', width = 0.75 } = {}) {
     this.current.push(
       `${hexToRgb(color)} RG ${n(width)} w ${n(x1)} ${n(PAGE.height - y1)} m ${n(x2)} ${n(PAGE.height - y2)} l S`,
     );
   }
 
   /** Palomita (para "llegó") */
-  check(x, y, size, color = '#0d8a62') {
+  check(x, y, size, color = '#2d6a4f') {
     const bottom = PAGE.height - y;
     this.current.push(
       `${hexToRgb(color)} RG 1.6 w 1 J 1 j ${n(x + size * 0.18)} ${n(bottom - size * 0.52)} m ${n(x + size * 0.42)} ${n(bottom - size * 0.76)} l ${n(x + size * 0.84)} ${n(bottom - size * 0.24)} l S 0 J 0 j`,
@@ -156,7 +156,7 @@ export class PdfDoc {
   }
 
   /** Logo de Tribu con su ancho en puntos; la esquina de arriba a la izquierda en (x, y) */
-  logo(x, y, width, color = '#c2470a') {
+  logo(x, y, width, color = '#8d6630') {
     const scale = width / LOGO_W;
     const px = (value) => n(x + value * scale);
     const py = (value) => n(PAGE.height - y - value * scale);

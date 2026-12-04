@@ -4,14 +4,14 @@ import { localized, pick, t } from './i18n.js';
 import { PAGE, PdfDoc } from './pdf.js';
 import { shortDate } from './stats.js';
 
-const INK = '#141b3d';
-const SOFT = '#555c80';
-const LINE = '#ece3d8';
-const CREAM = '#fff4e8';
-const BRASS = '#c2470a';
-const BAR = '#d9600f'; // naranja de Tribu, se lee bien sobre fondo claro
-const TRACK = '#f6eadc';
-const GOOD = '#0d8a62';
+const INK = '#2a2622';
+const SOFT = '#6f665c';
+const LINE = '#e3dbcf';
+const CREAM = '#f6efe4';
+const BRASS = '#8d6630';
+const BAR = '#a86f1f'; // ámbar validado para gráficas sobre fondo claro
+const TRACK = '#efe8dd';
+const GOOD = '#2d6a4f';
 const LEFT = 48;
 const RIGHT = PAGE.width - 48;
 const BOTTOM = PAGE.height - 64;
