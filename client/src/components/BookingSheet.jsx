@@ -42,7 +42,7 @@ const stepVariants = {
   exit: (direction) => ({ x: direction > 0 ? -44 : 44, opacity: 0 }),
 };
 
-const PASS_STATUS = { pendiente: 'Pago pendiente', reportada: 'Pago por revisar', pagada: 'Pagado', cancelada: 'Cancelada' };
+const PASS_STATUS = { pendiente: 'Pago pendiente', reportada: 'Pago por revisar', pagada: 'Pagado', cancelada: 'Cancelada', liberada: 'Lugar liberado' };
 
 export default function BookingSheet({ config, taken, initial, onClose, onBooked, onRefresh, onPassUpdate }) {
   const { studio, slots, disciplines, flavors, policies } = config;
@@ -239,8 +239,10 @@ export default function BookingSheet({ config, taken, initial, onClose, onBooked
       .passStatus(savedPass.result.code, savedPass.person.phone)
       .then((pass) => {
         if (!alive) return;
-        setPayStatus(pass.status);
-        onPassUpdate?.(savedPass.result.code, pass.status);
+        // "liberada": se canceló sola porque no llegó el pago a tiempo
+        const status = pass.status === 'cancelada' && pass.cancelReason === 'sin_pago' ? 'liberada' : pass.status;
+        setPayStatus(status);
+        onPassUpdate?.(savedPass.result.code, status);
       })
       .catch(() => {});
     return () => {
@@ -258,10 +260,18 @@ export default function BookingSheet({ config, taken, initial, onClose, onBooked
     result &&
     (payStatus === 'pagada' ? (
       <PaymentReport code={result.code} phone={person.phone} status="pagada" />
+    ) : payStatus === 'cancelada' || payStatus === 'liberada' ? (
+      <PaymentReport code={result.code} phone={person.phone} status={payStatus} whatsapp={studio?.whatsapp} />
     ) : (
       <>
         {payBox}
-        <PaymentReport code={result.code} phone={person.phone} status={payStatus} onStatus={handlePayStatus} />
+        <PaymentReport
+          code={result.code}
+          phone={person.phone}
+          status={payStatus}
+          onStatus={handlePayStatus}
+          releaseHours={config.releaseHours ?? 0}
+        />
       </>
     ));
 

@@ -96,7 +96,7 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       {route === 'admin' ? (
-        <AdminPage theme={theme} onToggleTheme={toggleTheme} onExit={exitAdmin} config={config} />
+        <AdminPage theme={theme} onToggleTheme={toggleTheme} onExit={exitAdmin} config={config} onConfigChange={reload} />
       ) : (
         <>
           <a className="skip-link" {...sectionLink('clases')}>

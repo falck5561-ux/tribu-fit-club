@@ -7,8 +7,10 @@ export const STATUS_LABEL = {
   cancelada: 'Cancelada',
 };
 
-export function StatusBadge({ status }) {
-  return <span className={`status-badge status-badge-${status}`}>{STATUS_LABEL[status] ?? status}</span>;
+export function StatusBadge({ status, reason }) {
+  // Las que se liberaron solas por falta de pago se distinguen de las que canceló alguien
+  const label = status === 'cancelada' && reason === 'sin_pago' ? 'Liberada sin pago' : STATUS_LABEL[status] ?? status;
+  return <span className={`status-badge status-badge-${status}`}>{label}</span>;
 }
 
 export const money = (value) => `$${Math.round(value).toLocaleString('en-US')}`;

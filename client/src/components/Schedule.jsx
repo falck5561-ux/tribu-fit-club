@@ -153,7 +153,7 @@ export default function Schedule({ slots, disciplines, taken, windowDays, onBook
                       <DisciplineIcon slug={slot.discipline} size={20} strokeWidth={3.2} />
                       {discipline?.name}
                     </span>
-                    <span className="slot-coach">{coaches.length ? `con ${listNames(coaches, 'o')}` : 'Coach por confirmar'}</span>
+                    {coaches.length > 0 && <span className="slot-coach">con {listNames(coaches, 'o')}</span>}
                   </p>
                 </div>
                 <p className={`slot-spots ${left === 0 ? 'is-full' : left <= 3 ? 'is-low' : ''}`}>
@@ -179,7 +179,6 @@ export default function Schedule({ slots, disciplines, taken, windowDays, onBook
             );
           })}
         </ul>
-        <p className="sample-note">Por confirmar con Tribu: el día de pilates de las 10:00 a.m. y el horario de barre.</p>
       </div>
     </section>
   );

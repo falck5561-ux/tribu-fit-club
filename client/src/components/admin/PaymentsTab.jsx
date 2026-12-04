@@ -60,7 +60,16 @@ function ProofViewer({ token, row, onClose, onError }) {
   );
 }
 
+/** "en 5 h", "en 40 min" o "en cualquier momento" */
+function releaseAt(createdAt, hours) {
+  const minutes = Math.round((new Date(createdAt).getTime() + hours * 3600 * 1000 - Date.now()) / 60000);
+  if (minutes <= 1) return 'en cualquier momento';
+  if (minutes < 60) return `en ${minutes} min`;
+  return `en ${Math.round(minutes / 60)} h`;
+}
+
 export default function PaymentsTab({ rows, token, patchRow, onError, config }) {
+  const releaseHours = config?.releaseHours ?? 0;
   const [busyId, setBusyId] = useState(null);
   const [viewing, setViewing] = useState(null);
   const [justConfirmed, setJustConfirmed] = useState([]);
@@ -166,7 +175,12 @@ export default function PaymentsTab({ rows, token, patchRow, onError, config }) 
       )}
 
       <h2 className="admin-h2">Esperando pago</h2>
-      <p className="muted admin-help">Apartaron su lugar pero todavía no avisan que pagaron.</p>
+      <p className="muted admin-help">
+        Apartaron su lugar pero todavía no avisan que pagaron.
+        {releaseHours > 0
+          ? ` Si no pagan, su lugar se libera solo ${releaseHours} horas después de reservar (se cambia en Horarios).`
+          : ' Los lugares sin pago no se liberan solos; puedes activarlo en Horarios.'}
+      </p>
       {waiting.length === 0 && <p className="admin-empty">Nadie tiene pagos pendientes en las próximas clases.</p>}
       <ul className="pay-list">
         {waiting.map((row) => (
@@ -176,6 +190,7 @@ export default function PaymentsTab({ rows, token, patchRow, onError, config }) 
               <span>{classLabel(row)}</span>
               <span className="pay-meta">
                 <code>{row.code}</code>, reservó {timeAgo(row.createdAt)}
+                {releaseHours > 0 && `, se libera ${releaseAt(row.updatedAt ?? row.createdAt, releaseHours)}`}
               </span>
             </div>
             <div className="pay-card-actions">

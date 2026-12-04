@@ -33,8 +33,12 @@ CREATE TABLE class_slots (
   coach            text,      -- si es NULL se muestran las coaches de la clase
   capacity         smallint CHECK (capacity IS NULL OR capacity > 0),  -- si es NULL usa el cupo de la clase
   active           boolean NOT NULL DEFAULT true,
-  UNIQUE (weekday, start_time)
+  archived_at      timestamptz  -- horario que se cambió o se quitó: se guarda para el historial
 );
+-- Solo una clase activa por día y hora
+CREATE UNIQUE INDEX class_slots_active_time
+  ON class_slots (weekday, start_time)
+  WHERE active AND archived_at IS NULL;
 
 CREATE TABLE flavors (
   id      serial PRIMARY KEY,
@@ -89,6 +93,7 @@ CREATE TABLE reservations (
   confirmed_by          integer REFERENCES staff (id) ON DELETE SET NULL,
   checked_in_at         timestamptz,                         -- llegó a la clase
   checked_in_by         integer REFERENCES staff (id) ON DELETE SET NULL,
+  cancel_reason         text,                                -- 'sin_pago' si el lugar se liberó solo
   created_at            timestamptz NOT NULL DEFAULT now(),
   updated_at            timestamptz NOT NULL DEFAULT now()
 );

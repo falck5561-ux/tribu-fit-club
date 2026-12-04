@@ -74,6 +74,10 @@ INSERT INTO flavors (name, color, sort) VALUES
 ('Dulce de leche',        '#c98b4b', 11),
 ('Vanilla',               '#efe0b4', 12);
 
+-- Ajustes de reservas: con cuántos días de anticipación se puede reservar y en cuántas horas
+-- se libera un lugar que no se pagó (0 = nunca). Se cambian desde el panel, pestaña Horarios.
+INSERT INTO settings (key, value) VALUES ('booking', '{"windowDays": 21, "releaseHours": 12}');
+
 -- Cuenta inicial de la administradora (se puede cambiar la contraseña en el panel, pestaña Equipo).
 -- Solo se guarda la huella cifrada (scrypt), nunca la contraseña.
 INSERT INTO staff (name, username, password_hash, role, coach_name) VALUES

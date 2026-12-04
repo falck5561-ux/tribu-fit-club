@@ -11,9 +11,10 @@ import {
   sessionFingerprint,
   verifyPassword,
 } from '../auth.js';
+import { RELEASE_HOUR_OPTIONS, bookingSettings, releaseExpiredSoon, releaseUnpaid } from '../booking.js';
 import { query, withTransaction } from '../db.js';
-import { HttpError } from '../utils.js';
-import { isoDate } from '../validation.js';
+import { HttpError, addDays, makeReservationCode, todayIn, weekdayOf } from '../utils.js';
+import { isoDate, reservationInput } from '../validation.js';
 
 const router = Router();
 
@@ -137,6 +138,7 @@ router.get('/reservations', async (req, res, next) => {
   try {
     const { from, to, status } = listFilters.parse(req.query);
     const isAdmin = req.staff.role === 'admin';
+    await releaseExpiredSoon();
     const { rows } = await query(
       `SELECT r.id, r.code, r.status, r.full_name AS "fullName", r.tea,
               ${isAdmin ? 'r.phone, r.email,' : 'NULL AS phone, NULL AS email,'}
@@ -150,6 +152,8 @@ router.get('/reservations', async (req, res, next) => {
               r.paid_reported_at AS "paidReportedAt",
               r.paid_confirmed_at AS "paidConfirmedAt",
               r.checked_in_at AS "checkedInAt",
+              r.cancel_reason AS "cancelReason",
+              r.updated_at AS "updatedAt",
               (p.reservation_id IS NOT NULL) AS "hasProof"
          FROM reservations r
          JOIN class_slots s ON s.id = r.slot_id
@@ -210,6 +214,7 @@ router.patch('/reservations/:id', requireAdmin, async (req, res, next) => {
       const { rows } = await db.query(
         `UPDATE reservations
             SET status = $2,
+                cancel_reason = NULL,
                 paid_confirmed_at = CASE WHEN $2 = 'pagada' THEN COALESCE(paid_confirmed_at, now()) ELSE NULL END,
                 confirmed_by = CASE WHEN $2 = 'pagada' THEN $3 ELSE NULL END
           WHERE id = $1
@@ -362,6 +367,359 @@ router.patch('/staff/:id', requireAdmin, async (req, res, next) => {
       return staff;
     });
     res.json(updated);
+  } catch (error) {
+    next(error);
+  }
+});
+
+// ---------- Agregar una reserva desde el panel (quien llega sin reservar o paga en persona) ----------
+
+const manualInput = reservationInput
+  .omit({ acceptedPolicies: true, website: true, email: true })
+  .extend({ paid: z.boolean().default(false) })
+  .strict();
+
+router.post('/reservations', requireAdmin, async (req, res, next) => {
+  try {
+    const input = manualInput.parse(req.body ?? {});
+    const created = await withTransaction(async (db) => {
+      const {
+        rows: [slot],
+      } = await db.query(
+        `SELECT s.id, s.weekday, s.active, s.archived_at, COALESCE(s.capacity, d.capacity) AS capacity,
+                to_char(s.start_time, 'HH24:MI') AS time
+           FROM class_slots s
+           JOIN disciplines d ON d.slug = s.discipline_slug
+          WHERE s.id = $1
+          FOR UPDATE OF s`,
+        [input.slotId],
+      );
+      if (!slot || slot.archived_at) throw new HttpError(404, 'Esa clase ya no existe en el horario.');
+      if (weekdayOf(input.date) !== slot.weekday) throw new HttpError(400, 'La fecha no coincide con el día de esa clase.');
+      const today = todayIn();
+      if (input.date < today || input.date > addDays(today, 62)) {
+        throw new HttpError(400, 'Elige una clase de hoy en adelante (máximo dos meses).');
+      }
+      const {
+        rows: [{ taken }],
+      } = await db.query(
+        `SELECT count(*)::int AS taken FROM reservations
+          WHERE slot_id = $1 AND class_date = $2 AND status <> 'cancelada'`,
+        [slot.id, input.date],
+      );
+      if (taken >= slot.capacity) throw new HttpError(409, 'Esa clase ya está llena.');
+      const {
+        rows: [flavor],
+      } = await db.query('SELECT id FROM flavors WHERE id = $1', [input.flavorId]);
+      if (!flavor) throw new HttpError(400, 'Elige un sabor de batido.');
+
+      for (let attempt = 0; attempt < 5; attempt += 1) {
+        const { rows } = await db.query(
+          `INSERT INTO reservations
+             (code, slot_id, class_date, full_name, phone, tea, flavor_id, status, accepted_policies_at,
+              paid_confirmed_at, confirmed_by)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now(),
+                   CASE WHEN $9 THEN now() END, CASE WHEN $9 THEN $10::int END)
+           ON CONFLICT (code) DO NOTHING
+           RETURNING id`,
+          [
+            makeReservationCode(),
+            slot.id,
+            input.date,
+            input.fullName,
+            input.phone,
+            input.tea,
+            flavor.id,
+            input.paid ? 'pagada' : 'pendiente',
+            input.paid,
+            req.staff.id,
+          ],
+        );
+        if (rows.length) return rows[0];
+      }
+      throw new HttpError(500, 'No pudimos crear la reserva. Intenta de nuevo.');
+    });
+
+    const {
+      rows: [row],
+    } = await query(
+      `SELECT r.id, r.code, r.status, r.full_name AS "fullName", r.tea, r.phone, r.email,
+              to_char(r.class_date, 'YYYY-MM-DD') AS date, to_char(s.start_time, 'HH24:MI') AS time,
+              s.id AS "slotId", s.weekday, COALESCE(s.capacity, d.capacity) AS capacity,
+              COALESCE(s.coach, array_to_string(d.coaches, ', ')) AS coach,
+              d.name AS discipline, d.slug AS "disciplineSlug", f.name AS flavor,
+              r.created_at AS "createdAt", r.paid_reported_at AS "paidReportedAt",
+              r.paid_confirmed_at AS "paidConfirmedAt", r.checked_in_at AS "checkedInAt",
+              r.cancel_reason AS "cancelReason", r.updated_at AS "updatedAt", false AS "hasProof"
+         FROM reservations r
+         JOIN class_slots s ON s.id = r.slot_id
+         JOIN disciplines d ON d.slug = s.discipline_slug
+         JOIN flavors f ON f.id = r.flavor_id
+        WHERE r.id = $1`,
+      [created.id],
+    );
+    res.status(201).json(row);
+  } catch (error) {
+    if (error.code === '23505' && error.constraint === 'reservations_no_duplicates') {
+      next(new HttpError(409, 'Esa persona ya tiene un lugar en esa clase.'));
+      return;
+    }
+    next(error);
+  }
+});
+
+// ---------- Horarios, clases y ajustes de reservas (solo la administradora) ----------
+
+const DAY_NAMES = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+const hhmm = z
+  .string()
+  .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Escribe la hora como 18:30.');
+// Sin transformar aquí: si no viene, no debe borrar la coach que ya tenía el horario
+const slotCoach = z.string().trim().max(60, 'El nombre de la coach es muy largo.').nullable().optional();
+const slotCapacity = z.number().int().min(1, 'El cupo debe ser de al menos 1.').max(200).nullable().optional();
+
+async function scheduleData(db = { query }) {
+  const today = todayIn();
+  const [slots, disciplines, booking, pending] = await Promise.all([
+    db.query(
+      `SELECT s.id, s.discipline_slug AS discipline, s.weekday, to_char(s.start_time, 'HH24:MI') AS time,
+              s.duration_min AS duration, s.coach, s.capacity, s.active,
+              count(r.id) FILTER (WHERE r.class_date >= $1::date AND r.status <> 'cancelada')::int AS upcoming,
+              count(r.id)::int AS total
+         FROM class_slots s
+         LEFT JOIN reservations r ON r.slot_id = s.id
+        WHERE s.archived_at IS NULL
+        GROUP BY s.id
+        ORDER BY s.weekday, s.start_time`,
+      [today],
+    ),
+    db.query('SELECT slug, name, coaches, capacity FROM disciplines ORDER BY sort, name'),
+    bookingSettings(db),
+    db.query(
+      `SELECT count(*)::int AS pending FROM reservations
+        WHERE status = 'pendiente' AND checked_in_at IS NULL AND class_date >= $1::date`,
+      [today],
+    ),
+  ]);
+  return {
+    slots: slots.rows,
+    disciplines: disciplines.rows,
+    booking,
+    pendingUpcoming: pending.rows[0].pending,
+    releaseHourOptions: RELEASE_HOUR_OPTIONS,
+  };
+}
+
+function slotConflict(error, weekday, time) {
+  if (error.code === '23505' && error.constraint === 'class_slots_active_time') {
+    return new HttpError(409, `Ya hay otra clase el ${DAY_NAMES[weekday]} a las ${time}. Cambia la hora o pausa esa clase.`);
+  }
+  return error;
+}
+
+router.get('/schedule', requireAdmin, async (req, res, next) => {
+  try {
+    res.json(await scheduleData());
+  } catch (error) {
+    next(error);
+  }
+});
+
+const newSlot = z
+  .object({
+    discipline: z.string().max(40),
+    weekday: z.number().int().min(0).max(6),
+    time: hhmm,
+    coach: slotCoach,
+    capacity: slotCapacity,
+  })
+  .strict();
+
+router.post('/slots', requireAdmin, async (req, res, next) => {
+  const input = newSlot.safeParse(req.body ?? {});
+  try {
+    if (!input.success) throw input.error;
+    const { discipline, weekday, time, coach, capacity } = input.data;
+    const {
+      rows: [exists],
+    } = await query('SELECT slug FROM disciplines WHERE slug = $1', [discipline]);
+    if (!exists) throw new HttpError(400, 'Elige una clase.');
+    await query(
+      `INSERT INTO class_slots (discipline_slug, weekday, start_time, coach, capacity) VALUES ($1, $2, $3, $4, $5)`,
+      [discipline, weekday, time, coach || null, capacity ?? null],
+    );
+    res.status(201).json(await scheduleData());
+  } catch (error) {
+    next(input.success ? slotConflict(error, input.data.weekday, input.data.time) : error);
+  }
+});
+
+const slotChanges = z
+  .object({
+    discipline: z.string().max(40).optional(),
+    weekday: z.number().int().min(0).max(6).optional(),
+    time: hhmm.optional(),
+    coach: slotCoach,
+    capacity: slotCapacity,
+    active: z.boolean().optional(),
+  })
+  .strict();
+
+router.patch('/slots/:id', requireAdmin, async (req, res, next) => {
+  let target = null;
+  try {
+    const id = z.coerce.number().int().positive().parse(req.params.id);
+    const changes = slotChanges.parse(req.body ?? {});
+    await withTransaction(async (db) => {
+      const {
+        rows: [slot],
+      } = await db.query(
+        `SELECT s.id, s.discipline_slug AS discipline, s.weekday, to_char(s.start_time, 'HH24:MI') AS time,
+                s.duration_min AS duration, s.coach, s.capacity, s.active,
+                (SELECT count(*)::int FROM reservations r
+                  WHERE r.slot_id = s.id AND r.class_date >= $2::date AND r.status <> 'cancelada') AS upcoming,
+                (SELECT count(*)::int FROM reservations r WHERE r.slot_id = s.id) AS total
+           FROM class_slots s
+          WHERE s.id = $1 AND s.archived_at IS NULL
+          FOR UPDATE`,
+        [id, todayIn()],
+      );
+      if (!slot) throw new HttpError(404, 'Ese horario ya no existe.');
+      const wanted = {
+        discipline: changes.discipline ?? slot.discipline,
+        weekday: changes.weekday ?? slot.weekday,
+        time: changes.time ?? slot.time,
+        coach: 'coach' in changes ? changes.coach || null : slot.coach,
+        capacity: 'capacity' in changes ? (changes.capacity ?? null) : slot.capacity,
+        active: changes.active ?? slot.active,
+      };
+      target = wanted;
+      if (wanted.discipline !== slot.discipline) {
+        const {
+          rows: [exists],
+        } = await db.query('SELECT slug FROM disciplines WHERE slug = $1', [wanted.discipline]);
+        if (!exists) throw new HttpError(400, 'Elige una clase.');
+      }
+
+      const moved = wanted.discipline !== slot.discipline || wanted.weekday !== slot.weekday || wanted.time !== slot.time;
+      if (moved && slot.upcoming > 0) {
+        throw new HttpError(
+          409,
+          `Este horario tiene ${slot.upcoming} ${slot.upcoming === 1 ? 'reserva próxima' : 'reservas próximas'}. ` +
+            'Para no confundir a nadie, crea el horario nuevo y pausa este; cuando pasen esas clases lo puedes quitar.',
+        );
+      }
+
+      if (moved && slot.total > 0) {
+        // Ya tiene historial: se guarda como estaba y se crea el horario nuevo
+        await db.query('UPDATE class_slots SET archived_at = now(), active = false WHERE id = $1', [slot.id]);
+        await db.query(
+          `INSERT INTO class_slots (discipline_slug, weekday, start_time, duration_min, coach, capacity, active)
+           VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+          [wanted.discipline, wanted.weekday, wanted.time, slot.duration, wanted.coach, wanted.capacity, wanted.active],
+        );
+      } else {
+        await db.query(
+          `UPDATE class_slots
+              SET discipline_slug = $2, weekday = $3, start_time = $4, coach = $5, capacity = $6, active = $7
+            WHERE id = $1`,
+          [slot.id, wanted.discipline, wanted.weekday, wanted.time, wanted.coach, wanted.capacity, wanted.active],
+        );
+      }
+    });
+    res.json(await scheduleData());
+  } catch (error) {
+    next(target ? slotConflict(error, target.weekday, target.time) : error);
+  }
+});
+
+router.delete('/slots/:id', requireAdmin, async (req, res, next) => {
+  try {
+    const id = z.coerce.number().int().positive().parse(req.params.id);
+    await withTransaction(async (db) => {
+      const {
+        rows: [slot],
+      } = await db.query(
+        `SELECT s.id,
+                (SELECT count(*)::int FROM reservations r
+                  WHERE r.slot_id = s.id AND r.class_date >= $2::date AND r.status <> 'cancelada') AS upcoming,
+                (SELECT count(*)::int FROM reservations r WHERE r.slot_id = s.id) AS total
+           FROM class_slots s
+          WHERE s.id = $1 AND s.archived_at IS NULL
+          FOR UPDATE`,
+        [id, todayIn()],
+      );
+      if (!slot) throw new HttpError(404, 'Ese horario ya no existe.');
+      if (slot.upcoming > 0) {
+        throw new HttpError(
+          409,
+          `Este horario tiene ${slot.upcoming} ${slot.upcoming === 1 ? 'reserva próxima' : 'reservas próximas'}. Páusalo para que nadie más reserve y quítalo cuando pasen.`,
+        );
+      }
+      if (slot.total > 0) {
+        await db.query('UPDATE class_slots SET archived_at = now(), active = false WHERE id = $1', [slot.id]);
+      } else {
+        await db.query('DELETE FROM class_slots WHERE id = $1', [slot.id]);
+      }
+    });
+    res.json(await scheduleData());
+  } catch (error) {
+    next(error);
+  }
+});
+
+const disciplineChanges = z
+  .object({
+    coaches: z.array(z.string().trim().min(1).max(40)).max(10).optional(),
+    capacity: z.number().int().min(1, 'El cupo debe ser de al menos 1.').max(200).optional(),
+  })
+  .strict();
+
+router.patch('/disciplines/:slug', requireAdmin, async (req, res, next) => {
+  try {
+    const slug = z.string().max(40).parse(req.params.slug);
+    const changes = disciplineChanges.parse(req.body ?? {});
+    const { rowCount } = await query(
+      `UPDATE disciplines
+          SET coaches = COALESCE($2::text[], coaches), capacity = COALESCE($3::smallint, capacity)
+        WHERE slug = $1`,
+      [slug, changes.coaches ?? null, changes.capacity ?? null],
+    );
+    if (!rowCount) throw new HttpError(404, 'No encontramos esa clase.');
+    res.json(await scheduleData());
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.put('/booking-settings', requireAdmin, async (req, res, next) => {
+  try {
+    const value = z
+      .object({
+        windowDays: z.number().int().min(1, 'Elige de 1 a 30 días.').max(30, 'Elige de 1 a 30 días.'),
+        releaseHours: z
+          .number()
+          .int()
+          .refine((hours) => RELEASE_HOUR_OPTIONS.includes(hours), 'Elige una de las opciones.'),
+      })
+      .strict()
+      .parse(req.body ?? {});
+    await query(
+      `INSERT INTO settings (key, value) VALUES ('booking', $1::jsonb)
+       ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
+      [JSON.stringify(value)],
+    );
+    res.json(await scheduleData());
+  } catch (error) {
+    next(error);
+  }
+});
+
+// «Liberar ahora»: cancela todas las reservas sin pagar de clases que aún no pasan
+router.post('/release-unpaid', requireAdmin, async (req, res, next) => {
+  try {
+    const released = await releaseUnpaid();
+    res.json({ released, ...(await scheduleData()) });
   } catch (error) {
     next(error);
   }

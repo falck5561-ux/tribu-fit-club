@@ -55,7 +55,7 @@ function ClassCard({ discipline, slots, span = 2, onBook }) {
           ) : (
             <li>Horario muy pronto</li>
           )}
-          <li>{discipline.coaches?.length ? `Con ${listNames(discipline.coaches)}` : 'Coach por confirmar'}</li>
+          {discipline.coaches?.length > 0 && <li>Con {listNames(discipline.coaches)}</li>}
           <li>{discipline.capacity} lugares</li>
         </ul>
 

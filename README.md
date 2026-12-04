@@ -33,10 +33,16 @@ Cada clase cuesta $20 e incluye té (frío o caliente) y batido de proteína (12
 - **Panel del equipo** ("Panel de reservas" en el pie de página, o `#admin`). Cada persona entra con su propio correo
   (o un usuario corto, como `karina`) y contraseña:
   - **Administradora**: ve todo.
-    - **Clases**: lista de quién viene a cada clase, marcar «Llegó» y **lista de asistencia en PDF**.
+    - **Clases**: las clases de las próximas 2 semanas (aunque nadie haya reservado), quién viene, marcar «Llegó»,
+      **lista de asistencia en PDF**, **agregar a alguien** que llegó sin reservar o pagó en persona y mandar
+      un **recordatorio por WhatsApp** a cada persona.
     - **Pagos**: los que dijeron «Ya pagué» con su captura; se confirman con un toque y se les avisa por WhatsApp.
       También ve quién no ha pagado, para mandarle un recordatorio o cancelar.
-    - **Reservas**: búsqueda por nombre, código o teléfono, con filtros.
+    - **Reservas**: búsqueda por nombre, código o teléfono, con filtros, y **descarga para Excel**.
+    - **Horarios**: agregar, cambiar, pausar o quitar clases; coaches y cupo de cada clase; con cuántos días de
+      anticipación se puede reservar (1 a 30) y en cuántas horas se libera un lugar que no se pagó (o nunca).
+      Botón «Liberar ahora» para soltar de una vez los lugares sin pago. Los cupos se reinician solos: cada fecha
+      tiene sus propios lugares.
     - **Estadísticas**: reservas, ingresos, asistencia, qué clase y qué horario se llenan más, batidos y té más pedidos,
       clientas frecuentes y **«Qué vender más»** (recomendaciones automáticas). También como **reporte en PDF**.
     - **Equipo**: agregar coaches, cambiar contraseñas y quitar o dar acceso.
@@ -149,6 +155,23 @@ Para una demo sin servidor: `VITE_DEMO=true npm run build --workspace client` (g
 o `npm run preview:demo` para generar `preview/index.html` en un solo archivo, ya compilado con esbuild
 (carga rápido porque no compila nada en el navegador).
 
+## Lugares sin pagar
+
+Si alguien reserva y no paga ni toca «Ya pagué», su lugar se libera solo después de las horas que se eligen en
+**Horarios** (12 por defecto; también se puede apagar). La clienta ve en su pase que el lugar se liberó y puede
+escribir por WhatsApp. A quien ya avisó que pagó nunca se le quita el lugar. Si la administradora reactiva una
+reserva liberada, el tiempo vuelve a empezar.
+
+Un horario que ya tiene reservas próximas no se puede mover de día u hora (para no confundir a nadie): se pausa
+y se crea el nuevo. Los horarios que se cambian o se quitan se guardan para que el historial y las estadísticas
+sigan correctos.
+
+## Actualizaciones de la base de datos
+
+`npm run db:setup` crea las tablas la primera vez y, en cada publicación, aplica lo que haya en `db/migrations`
+(cada archivo se puede correr muchas veces sin cambiar lo que ya está). Por eso el comando de pre-despliegue en
+Railway o Render debe seguir siendo `npm run db:setup`.
+
 ## Seguridad
 
 - **Datos limpios antes de guardar**: nombre solo con letras (sin enlaces, números ni símbolos que cambien el mensaje de
@@ -189,6 +212,12 @@ o `npm run preview:demo` para generar `preview/index.html` en un solo archivo, y
 | POST | `/api/admin/reservations/:id/check-in` | Marcar si la persona llegó |
 | GET | `/api/admin/reservations/:id/proof` | Ver la captura de pago (administradora) |
 | GET · POST · PATCH | `/api/admin/staff` | Equipo: agregar, cambiar contraseña, quitar o dar acceso |
+| POST | `/api/admin/reservations` | Agregar a alguien a una clase (pagado o no) |
+| GET | `/api/admin/schedule` | Horarios, clases y ajustes de reservas |
+| POST · PATCH · DELETE | `/api/admin/slots` | Agregar, cambiar, pausar o quitar un horario |
+| PATCH | `/api/admin/disciplines/:clase` | Coaches y cupo de una clase |
+| PUT | `/api/admin/booking-settings` | Días de anticipación y horas para liberar lugares |
+| POST | `/api/admin/release-unpaid` | Liberar ahora los lugares sin pago |
 
 Las rutas `/api/admin/*` (menos setup y login) usan `Authorization: Bearer <sesión>`, la que da `/api/admin/login`.
 
@@ -220,11 +249,16 @@ UPDATE disciplines SET coaches = '{Nombre}' WHERE slug = 'barre';
 Si un horario no tiene `coach` ni `capacity`, usa las coaches y el cupo de la clase
 (cycling 15, jump 20, pilates 20, barre 20, boxing 12).
 
-## Datos que faltan (marcados como "por confirmar" en la página)
+## Datos que faltan
+
+Los horarios, coaches y cupos ya se cambian desde el panel (**Horarios**), sin tocar código:
 
 1. El día de la clase de pilates de las 10:00 a.m. (por ahora: miércoles).
 2. Horario y coach de barre.
 3. Si sigue habiendo clase el sábado a las 12:00 p.m. y de qué es.
+
+Esto todavía se cambia en la base de datos (ver arriba):
+
 4. Instagram.
 5. Horario del club (para recoger té y batido si alguien no llega).
 6. El dominio de la página, para que la imagen al compartir el enlace (`og:image` en `client/index.html`) lleve la

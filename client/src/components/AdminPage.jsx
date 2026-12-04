@@ -5,6 +5,7 @@ import { addDaysISO, todayISO } from '../lib/dates.js';
 import ClassesTab from './admin/ClassesTab.jsx';
 import PaymentsTab from './admin/PaymentsTab.jsx';
 import ReservationsTab from './admin/ReservationsTab.jsx';
+import ScheduleTab from './admin/ScheduleTab.jsx';
 import StatsTab from './admin/StatsTab.jsx';
 import TeamTab from './admin/TeamTab.jsx';
 import { RefreshIcon } from './Icons.jsx';
@@ -71,6 +72,20 @@ function LoginForm({ onSession }) {
     }
   }
 
+  // Solo en la vista previa: entra con las cuentas de ejemplo sin escribir nada
+  async function quickEntry(username) {
+    setSending(true);
+    setError('');
+    try {
+      const session = await api.admin.demoLogin(username);
+      onSession({ token: session.token, staff: session.staff });
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setSending(false);
+    }
+  }
+
   const isSetup = mode === 'setup';
   return (
     <form className="admin-login" onSubmit={submit}>
@@ -124,12 +139,19 @@ function LoginForm({ onSession }) {
         {sending ? 'Entrando…' : isSetup ? 'Crear cuenta y entrar' : 'Entrar'}
       </button>
       {isDemo() && !isSetup && (
-        <p className="sample-note">
-          <span>
-            Vista previa: entra como administradora con <strong>admin</strong> y la contraseña <strong>demo1234</strong>, o como
-            coach con <strong>karina</strong> y la misma contraseña.
-          </span>
-        </p>
+        <div className="demo-entry">
+          <p className="sample-note">
+            <span>Vista previa: entra con una cuenta de ejemplo para ver cómo funciona.</span>
+          </p>
+          <div className="demo-entry-buttons">
+            <button type="button" className="button button-ghost button-small" disabled={sending} onClick={() => quickEntry('admin')}>
+              Ver como administradora
+            </button>
+            <button type="button" className="button button-ghost button-small" disabled={sending} onClick={() => quickEntry('karina')}>
+              Ver como coach
+            </button>
+          </div>
+        </div>
       )}
       {error && (
         <p className="form-error" role="alert">
@@ -151,12 +173,13 @@ const ADMIN_TABS = [
   { id: 'clases', label: 'Clases' },
   { id: 'pagos', label: 'Pagos' },
   { id: 'reservas', label: 'Reservas' },
+  { id: 'horarios', label: 'Horarios' },
   { id: 'estadisticas', label: 'Estadísticas' },
   { id: 'equipo', label: 'Equipo' },
 ];
 const COACH_TABS = [{ id: 'clases', label: 'Mis clases' }];
 
-export default function AdminPage({ theme, onToggleTheme, onExit, config }) {
+export default function AdminPage({ theme, onToggleTheme, onExit, config, onConfigChange }) {
   const [session, setSession] = useState(readSession);
   const [tab, setTab] = useState('clases');
   const [rows, setRows] = useState(null);
@@ -188,7 +211,8 @@ export default function AdminPage({ theme, onToggleTheme, onExit, config }) {
     setError('');
     try {
       const from = addDaysISO(todayISO(), isAdmin ? -89 : -14);
-      const to = addDaysISO(todayISO(), windowDays);
+      // Hasta dos meses adelante: aunque se acorte la anticipación, se siguen viendo las reservas que ya había
+      const to = addDaysISO(todayISO(), Math.max(windowDays, 62));
       setRows(await api.admin.list(token, { from, to }));
     } catch (requestError) {
       if (requestError.status === 401) signOut(requestError.message);
@@ -227,6 +251,11 @@ export default function AdminPage({ theme, onToggleTheme, onExit, config }) {
     setRows((list) => list?.map((row) => (row.id === id ? { ...row, ...changes } : row)) ?? list);
   }, []);
 
+  /** Agrega una reserva nueva a la lista (por ejemplo, alguien que llegó sin reservar) */
+  const addRow = useCallback((row) => {
+    setRows((list) => (list ? [...list, row] : [row]));
+  }, []);
+
   const handleError = useCallback(
     (requestError) => {
       if (requestError.status === 401) signOut(requestError.message);
@@ -236,7 +265,7 @@ export default function AdminPage({ theme, onToggleTheme, onExit, config }) {
   );
 
   const toReview = useMemo(() => (rows || []).filter((row) => row.status === 'reportada').length, [rows]);
-  const shared = { token, staff, rows: rows || [], config, patchRow, onError: handleError, reload: load };
+  const shared = { token, staff, rows: rows || [], config, patchRow, addRow, onError: handleError, reload: load };
 
   return (
     <div className="admin">
@@ -324,6 +353,7 @@ export default function AdminPage({ theme, onToggleTheme, onExit, config }) {
             {rows && isAdmin && tab === 'pagos' && <PaymentsTab {...shared} />}
             {rows && isAdmin && tab === 'reservas' && <ReservationsTab {...shared} />}
             {rows && isAdmin && tab === 'estadisticas' && <StatsTab {...shared} />}
+            {isAdmin && tab === 'horarios' && <ScheduleTab {...shared} onConfigChange={onConfigChange} />}
             {isAdmin && tab === 'equipo' && <TeamTab {...shared} />}
           </>
         )}

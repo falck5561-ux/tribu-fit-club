@@ -53,7 +53,8 @@ async function request(path, { method = 'GET', body, token } = {}) {
 
 /* ---------- Modo demo: todo vive en este navegador ---------- */
 
-const DEMO_KEY = 'tribu-demo-reservas-v4';
+const DEMO_KEY = 'tribu-demo-reservas-v5';
+const DEMO_CATALOG_KEY = 'tribu-demo-horario-v1';
 const DEMO_STAFF_KEY = 'tribu-demo-equipo-v1';
 const DEMO_PROOFS_KEY = 'tribu-demo-comprobantes-v1';
 let demoMemory = null;
@@ -108,6 +109,135 @@ function demoSeed() {
   return [...demoHistory(), ...upcoming, ...more];
 }
 
+/* Horarios, clases y ajustes de la demo: empiezan como DEMO_CONFIG y se pueden editar desde el panel */
+const RELEASE_HOUR_OPTIONS = [0, 3, 6, 12, 24, 48, 72];
+
+function demoCatalog() {
+  const saved = readJson(DEMO_CATALOG_KEY, null);
+  if (saved?.slots && saved?.disciplines && saved?.booking) return saved;
+  return {
+    slots: DEMO_CONFIG.slots.map((slot) => {
+      const discipline = DEMO_CONFIG.disciplines.find((item) => item.slug === slot.discipline);
+      return {
+        id: slot.id,
+        discipline: slot.discipline,
+        weekday: slot.weekday,
+        time: slot.time,
+        duration: slot.duration ?? 50,
+        coach: slot.coach ?? null,
+        capacity: slot.capacity === discipline?.capacity ? null : slot.capacity,
+        active: true,
+        archived: false,
+      };
+    }),
+    disciplines: DEMO_CONFIG.disciplines.map(({ slug, coaches, capacity }) => ({ slug, coaches: [...coaches], capacity })),
+    booking: { windowDays: DEMO_CONFIG.bookingWindowDays, releaseHours: 12 },
+  };
+}
+
+function demoSaveCatalog(catalog) {
+  writeJson(DEMO_CATALOG_KEY, catalog);
+}
+
+function demoDiscipline(slug, catalog = demoCatalog()) {
+  const base = DEMO_CONFIG.disciplines.find((item) => item.slug === slug);
+  const custom = catalog.disciplines.find((item) => item.slug === slug);
+  return base ? { ...base, ...custom } : null;
+}
+
+/** Horario con su cupo real (el suyo o el de la clase); incluye pausados y archivados */
+function demoSlot(id, catalog = demoCatalog()) {
+  const slot = catalog.slots.find((item) => item.id === id);
+  if (!slot) return null;
+  return { ...slot, capacity: slot.capacity ?? demoDiscipline(slot.discipline, catalog)?.capacity ?? 20 };
+}
+
+function demoPublicConfig() {
+  const catalog = demoCatalog();
+  return {
+    ...structuredClone(DEMO_CONFIG),
+    bookingWindowDays: catalog.booking.windowDays,
+    releaseHours: catalog.booking.releaseHours,
+    disciplines: DEMO_CONFIG.disciplines.map((item) => demoDiscipline(item.slug, catalog)),
+    slots: catalog.slots
+      .filter((slot) => slot.active && !slot.archived)
+      .map((slot) => {
+        const { active, archived, ...rest } = demoSlot(slot.id, catalog);
+        return rest;
+      })
+      .sort((a, b) => a.weekday - b.weekday || a.time.localeCompare(b.time)),
+  };
+}
+
+/** Libera los lugares sin pagar: los que pasaron el tiempo límite, o todos con olderThanHours = null */
+function demoRelease(olderThanHours) {
+  const today = todayISO();
+  const limit = olderThanHours == null ? Infinity : Date.now() - olderThanHours * 3600 * 1000;
+  let released = 0;
+  const list = demoRead().map((row) => {
+    if (row.status !== 'pendiente' || row.checkedInAt || row.date < today) return row;
+    // El tiempo cuenta desde el último cambio: si la administradora la reactiva, vuelve a empezar
+    if (olderThanHours != null && new Date(row.updatedAt ?? row.createdAt).getTime() >= limit) return row;
+    released += 1;
+    return { ...row, status: 'cancelada', cancelReason: 'sin_pago' };
+  });
+  if (released) demoWrite(list);
+  return released;
+}
+
+function demoReleaseExpired() {
+  const { releaseHours } = demoCatalog().booking;
+  if (releaseHours > 0) demoRelease(releaseHours);
+}
+
+function demoScheduleData() {
+  const catalog = demoCatalog();
+  const today = todayISO();
+  const list = demoRead();
+  return {
+    slots: catalog.slots
+      .filter((slot) => !slot.archived)
+      .map((slot) => {
+        const mine = list.filter((row) => row.slotId === slot.id);
+        return {
+          ...slot,
+          upcoming: mine.filter((row) => row.date >= today && row.status !== 'cancelada').length,
+          total: mine.length,
+        };
+      })
+      .sort((a, b) => a.weekday - b.weekday || a.time.localeCompare(b.time)),
+    disciplines: DEMO_CONFIG.disciplines.map((item) => {
+      const { slug, name, coaches, capacity } = demoDiscipline(item.slug, catalog);
+      return { slug, name, coaches, capacity };
+    }),
+    booking: catalog.booking,
+    pendingUpcoming: list.filter((row) => row.status === 'pendiente' && !row.checkedInAt && row.date >= today).length,
+    releaseHourOptions: RELEASE_HOUR_OPTIONS,
+  };
+}
+
+const DAY_NAMES_LOWER = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+
+function demoCheckSlotTime(catalog, { weekday, time, active }, ignoreId) {
+  if (!active) return;
+  const clash = catalog.slots.find(
+    (slot) => slot.id !== ignoreId && slot.active && !slot.archived && slot.weekday === weekday && slot.time === time,
+  );
+  if (clash) {
+    throw demoError(`Ya hay otra clase el ${DAY_NAMES_LOWER[weekday]} a las ${time}. Cambia la hora o pausa esa clase.`, 409);
+  }
+}
+
+function demoSlotCounts(id) {
+  const today = todayISO();
+  const mine = demoRead().filter((row) => row.slotId === id);
+  return { upcoming: mine.filter((row) => row.date >= today && row.status !== 'cancelada').length, total: mine.length };
+}
+
+function plural(count, one, many) {
+  return `${count} ${count === 1 ? one : many}`;
+}
+
 function demoRead() {
   if (demoMemory) return demoMemory;
   const list = readJson(DEMO_KEY, null);
@@ -147,14 +277,17 @@ async function demoReserve(rawInput) {
   const email = (rawInput.email || '').trim().toLowerCase() || null;
   if (email && !isEmail(email)) throw new Error('Revisa tu correo.');
   const input = { ...rawInput, fullName, phone, email };
-  const slot = DEMO_CONFIG.slots.find((s) => s.id === input.slotId);
+  demoReleaseExpired();
+  const catalog = demoCatalog();
+  const slot = demoSlot(input.slotId, catalog);
   const flavor = DEMO_CONFIG.flavors.find((f) => f.id === input.flavorId);
-  const discipline = DEMO_CONFIG.disciplines.find((d) => d.slug === slot?.discipline);
+  const discipline = slot && demoDiscipline(slot.discipline, catalog);
   const today = todayISO();
-  if (!slot || !flavor) throw new Error('Esa clase ya no está disponible.');
+  if (!slot || !slot.active || slot.archived || !flavor) throw new Error('Esa clase ya no está disponible.');
   if (parseISO(input.date).getDay() !== slot.weekday) throw new Error('La fecha no coincide con el día de esa clase.');
-  if (input.date < today || input.date > addDaysISO(today, DEMO_CONFIG.bookingWindowDays)) {
-    throw new Error('Solo se puede reservar dentro de los próximos 21 días.');
+  const { windowDays } = catalog.booking;
+  if (input.date < today || input.date > addDaysISO(today, windowDays)) {
+    throw new Error(`Solo se puede reservar dentro de los próximos ${windowDays} días.`);
   }
   if (input.date === today && slot.time <= nowHHMM()) throw new Error('Esa clase ya empezó. Elige otra fecha.');
 
@@ -217,11 +350,12 @@ function demoFindOwn(code, phone) {
 }
 
 function demoPassView(reservation) {
-  const slot = DEMO_CONFIG.slots.find((s) => s.id === reservation.slotId);
-  const discipline = DEMO_CONFIG.disciplines.find((d) => d.slug === slot.discipline);
+  const slot = demoSlot(reservation.slotId);
+  const discipline = demoDiscipline(slot.discipline);
   return {
     code: reservation.code,
     status: reservation.status,
+    cancelReason: reservation.cancelReason ?? null,
     date: reservation.date,
     time: slot.time,
     discipline: discipline.name,
@@ -267,12 +401,13 @@ function demoTeaches(staff, slot, discipline) {
 
 function demoAdminRows(staff, filters = {}) {
   const proofs = readJson(DEMO_PROOFS_KEY, {});
+  const catalog = demoCatalog();
   return demoRead()
     .filter((r) => (!filters.from || r.date >= filters.from) && (!filters.to || r.date <= filters.to))
     .filter((r) => !filters.status || r.status === filters.status)
     .map((r) => {
-      const slot = DEMO_CONFIG.slots.find((s) => s.id === r.slotId);
-      const discipline = DEMO_CONFIG.disciplines.find((d) => d.slug === slot.discipline);
+      const slot = demoSlot(r.slotId, catalog);
+      const discipline = demoDiscipline(slot.discipline, catalog);
       const flavor = DEMO_CONFIG.flavors.find((f) => f.id === r.flavorId);
       return { r, slot, discipline, flavor };
     })
@@ -298,6 +433,8 @@ function demoAdminRows(staff, filters = {}) {
       paidReportedAt: r.paidReportedAt ?? null,
       paidConfirmedAt: r.paidConfirmedAt ?? null,
       checkedInAt: r.checkedInAt ?? null,
+      cancelReason: r.cancelReason ?? null,
+      updatedAt: r.updatedAt ?? r.createdAt,
       hasProof: Boolean(proofs[r.id]),
     }))
     .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time) || a.createdAt.localeCompare(b.createdAt));
@@ -307,7 +444,7 @@ function demoUpdateReservation(id, changes) {
   const list = demoRead();
   const target = list.find((r) => r.id === id);
   if (!target) throw demoError('No encontramos esa reserva.', 404);
-  const updated = { ...target, ...changes };
+  const updated = { ...target, ...changes, updatedAt: new Date(Date.now()).toISOString() };
   demoWrite(list.map((r) => (r.id === id ? updated : r)));
   return updated;
 }
@@ -322,12 +459,13 @@ function splitDataUrl(dataUrl) {
 
 export const api = {
   async config() {
-    if (isDemo()) return structuredClone(DEMO_CONFIG);
+    if (isDemo()) return demoPublicConfig();
     return request('/api/config');
   },
 
   async availability(from, to) {
     if (isDemo()) {
+      demoReleaseExpired();
       const counts = new Map();
       for (const r of demoRead()) {
         if (r.status === 'cancelada' || r.date < from || r.date > to) continue;
@@ -362,7 +500,14 @@ export const api = {
     if (isDemo()) {
       await wait(700);
       const reservation = demoFindOwn(code, phone);
-      if (reservation.status === 'cancelada') throw demoError('Esa reserva está cancelada. Escríbenos por WhatsApp.', 409);
+      if (reservation.status === 'cancelada') {
+        throw demoError(
+          reservation.cancelReason === 'sin_pago'
+            ? 'Tu lugar se liberó porque no nos llegó el pago a tiempo. Si ya pagaste, escríbenos por WhatsApp y te lo apartamos de nuevo.'
+            : 'Esa reserva está cancelada. Escríbenos por WhatsApp.',
+          409,
+        );
+      }
       if (proofDataUrl) {
         const proofs = readJson(DEMO_PROOFS_KEY, {});
         writeJson(DEMO_PROOFS_KEY, { ...proofs, [reservation.id]: proofDataUrl });
@@ -404,6 +549,12 @@ export const api = {
       return request('/api/admin/login', { method: 'POST', body: { username, password } });
     },
 
+    /** Solo en la vista previa: entra con una cuenta de ejemplo */
+    async demoLogin(username) {
+      if (!isDemo()) throw demoError('Esto solo funciona en la vista previa.', 400);
+      return this.login(username, DEMO_PASSWORD);
+    },
+
     async logout(token) {
       if (isDemo()) return null;
       return request('/api/admin/logout', { method: 'POST', token }).catch(() => null);
@@ -417,6 +568,7 @@ export const api = {
     async list(token, filters = {}) {
       if (isDemo()) {
         await wait(250);
+        demoReleaseExpired();
         return demoAdminRows(demoSession(token), filters);
       }
       const params = new URLSearchParams(Object.entries(filters).filter(([, value]) => value));
@@ -427,8 +579,16 @@ export const api = {
       if (isDemo()) {
         const staff = demoSession(token);
         demoRequireAdmin(staff);
+        const current = demoRead().find((r) => r.id === id);
+        if (current?.status === 'cancelada' && status !== 'cancelada') {
+          const slot = demoSlot(current.slotId);
+          if (demoTaken(current.slotId, current.date) >= slot.capacity) {
+            throw demoError('Esa clase ya está llena. Libera un lugar antes de reactivar esta reserva.', 409);
+          }
+        }
         const updated = demoUpdateReservation(id, {
           status,
+          cancelReason: null,
           paidConfirmedAt: status === 'pagada' ? new Date().toISOString() : null,
         });
         return { id, code: updated.code, status, paidConfirmedAt: updated.paidConfirmedAt };
@@ -462,6 +622,167 @@ export const api = {
       });
       if (!response.ok) throw demoError('No pudimos abrir la captura.', response.status);
       return URL.createObjectURL(await response.blob());
+    },
+
+    /** Agregar a alguien a una clase desde el panel (llegó sin reservar o paga en persona) */
+    async addReservation(token, input) {
+      if (isDemo()) {
+        await wait(400);
+        demoRequireAdmin(demoSession(token));
+        const fullName = cleanName(input.fullName);
+        if (!fullName) throw demoError('Escribe el nombre solo con letras, por ejemplo Ana López.', 400);
+        const phone = normalizePhone(input.phone);
+        if (!phone) throw demoError('Revisa el WhatsApp: 10 dígitos si es de EE. UU., o con lada si es de otro país.', 400);
+        const slot = demoSlot(input.slotId);
+        if (!slot || slot.archived) throw demoError('Esa clase ya no existe en el horario.', 404);
+        const list = demoRead();
+        if (demoTaken(slot.id, input.date, list) >= slot.capacity) throw demoError('Esa clase ya está llena.', 409);
+        if (list.some((r) => r.slotId === slot.id && r.date === input.date && r.status !== 'cancelada' && r.phone === phone)) {
+          throw demoError('Esa persona ya tiene un lugar en esa clase.', 409);
+        }
+        const now = new Date().toISOString();
+        const reservation = {
+          id: `demo-${Date.now()}`,
+          code: demoCode(),
+          status: input.paid ? 'pagada' : 'pendiente',
+          fullName,
+          phone,
+          email: null,
+          tea: input.tea,
+          flavorId: input.flavorId,
+          slotId: slot.id,
+          date: input.date,
+          createdAt: now,
+          paidReportedAt: null,
+          paidConfirmedAt: input.paid ? now : null,
+          checkedInAt: null,
+        };
+        demoWrite([...list, reservation]);
+        return demoAdminRows(demoSession(token)).find((row) => row.id === reservation.id);
+      }
+      return request('/api/admin/reservations', { method: 'POST', body: input, token });
+    },
+
+    /** Horarios, clases y ajustes de reservas */
+    async schedule(token) {
+      if (isDemo()) {
+        await wait(200);
+        demoRequireAdmin(demoSession(token));
+        return demoScheduleData();
+      }
+      return request('/api/admin/schedule', { token });
+    },
+
+    async createSlot(token, input) {
+      if (isDemo()) {
+        await wait(300);
+        demoRequireAdmin(demoSession(token));
+        const catalog = demoCatalog();
+        const slot = {
+          id: Math.max(0, ...catalog.slots.map((item) => item.id)) + 1,
+          discipline: input.discipline,
+          weekday: input.weekday,
+          time: input.time,
+          duration: 50,
+          coach: input.coach || null,
+          capacity: input.capacity ?? null,
+          active: true,
+          archived: false,
+        };
+        demoCheckSlotTime(catalog, slot);
+        demoSaveCatalog({ ...catalog, slots: [...catalog.slots, slot] });
+        return demoScheduleData();
+      }
+      return request('/api/admin/slots', { method: 'POST', body: input, token });
+    },
+
+    async updateSlot(token, id, changes) {
+      if (isDemo()) {
+        await wait(300);
+        demoRequireAdmin(demoSession(token));
+        const catalog = demoCatalog();
+        const slot = catalog.slots.find((item) => item.id === id && !item.archived);
+        if (!slot) throw demoError('Ese horario ya no existe.', 404);
+        const wanted = { ...slot, ...changes, coach: 'coach' in changes ? changes.coach || null : slot.coach };
+        const moved = wanted.discipline !== slot.discipline || wanted.weekday !== slot.weekday || wanted.time !== slot.time;
+        const counts = demoSlotCounts(id);
+        if (moved && counts.upcoming > 0) {
+          throw demoError(
+            `Este horario tiene ${plural(counts.upcoming, 'reserva próxima', 'reservas próximas')}. Para no confundir a nadie, crea el horario nuevo y pausa este; cuando pasen esas clases lo puedes quitar.`,
+            409,
+          );
+        }
+        demoCheckSlotTime(catalog, wanted, id);
+        let slots;
+        if (moved && counts.total > 0) {
+          const fresh = { ...wanted, id: Math.max(0, ...catalog.slots.map((item) => item.id)) + 1 };
+          slots = [...catalog.slots.map((item) => (item.id === id ? { ...item, archived: true, active: false } : item)), fresh];
+        } else {
+          slots = catalog.slots.map((item) => (item.id === id ? wanted : item));
+        }
+        demoSaveCatalog({ ...catalog, slots });
+        return demoScheduleData();
+      }
+      return request(`/api/admin/slots/${id}`, { method: 'PATCH', body: changes, token });
+    },
+
+    async deleteSlot(token, id) {
+      if (isDemo()) {
+        await wait(300);
+        demoRequireAdmin(demoSession(token));
+        const catalog = demoCatalog();
+        const counts = demoSlotCounts(id);
+        if (counts.upcoming > 0) {
+          throw demoError(
+            `Este horario tiene ${plural(counts.upcoming, 'reserva próxima', 'reservas próximas')}. Páusalo para que nadie más reserve y quítalo cuando pasen.`,
+            409,
+          );
+        }
+        const slots =
+          counts.total > 0
+            ? catalog.slots.map((item) => (item.id === id ? { ...item, archived: true, active: false } : item))
+            : catalog.slots.filter((item) => item.id !== id);
+        demoSaveCatalog({ ...catalog, slots });
+        return demoScheduleData();
+      }
+      return request(`/api/admin/slots/${id}`, { method: 'DELETE', token });
+    },
+
+    async updateDiscipline(token, slug, changes) {
+      if (isDemo()) {
+        await wait(300);
+        demoRequireAdmin(demoSession(token));
+        const catalog = demoCatalog();
+        demoSaveCatalog({
+          ...catalog,
+          disciplines: catalog.disciplines.map((item) => (item.slug === slug ? { ...item, ...changes } : item)),
+        });
+        return demoScheduleData();
+      }
+      return request(`/api/admin/disciplines/${encodeURIComponent(slug)}`, { method: 'PATCH', body: changes, token });
+    },
+
+    async saveBookingSettings(token, value) {
+      if (isDemo()) {
+        await wait(300);
+        demoRequireAdmin(demoSession(token));
+        if (!(value.windowDays >= 1 && value.windowDays <= 30)) throw demoError('Elige de 1 a 30 días.', 400);
+        if (!RELEASE_HOUR_OPTIONS.includes(value.releaseHours)) throw demoError('Elige una de las opciones.', 400);
+        demoSaveCatalog({ ...demoCatalog(), booking: { windowDays: value.windowDays, releaseHours: value.releaseHours } });
+        return demoScheduleData();
+      }
+      return request('/api/admin/booking-settings', { method: 'PUT', body: value, token });
+    },
+
+    /** Cancela ahora todas las reservas sin pagar de clases que no han pasado */
+    async releaseUnpaid(token) {
+      if (isDemo()) {
+        await wait(400);
+        demoRequireAdmin(demoSession(token));
+        const released = demoRelease(null);
+        return { released, ...demoScheduleData() };
+      }
+      return request('/api/admin/release-unpaid', { method: 'POST', token });
     },
 
     staff: {

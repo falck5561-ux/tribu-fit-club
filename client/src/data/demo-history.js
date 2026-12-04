@@ -106,7 +106,8 @@ export function demoUpcoming(days = 10) {
         counter += 1;
         const roll = random();
         const status = roll < 0.7 ? 'pagada' : roll < 0.9 ? 'pendiente' : 'reportada';
-        const hoursAgo = 2 + Math.floor(random() * 60);
+        // Las que esperan pago son recientes: las viejas ya se habrían liberado solas
+        const hoursAgo = status === 'pendiente' ? 1 + Math.floor(random() * 9) : 2 + Math.floor(random() * 60);
         const created = new Date(Date.now() - hoursAgo * 3600 * 1000).toISOString();
         const reported = new Date(Date.now() - Math.floor(hoursAgo * random()) * 3600 * 1000 - 600000).toISOString();
         rows.push({

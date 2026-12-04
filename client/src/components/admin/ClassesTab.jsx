@@ -1,19 +1,29 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { useMemo, useState } from 'react';
 import { api } from '../../lib/api.js';
-import { formatDateShort, formatTime, todayISO } from '../../lib/dates.js';
+import { addDaysISO, formatDateLong, formatDateShort, formatTime, parseISO, todayISO } from '../../lib/dates.js';
+import { listNames, whatsappLink } from '../../lib/links.js';
 import { downloadPdf } from '../../lib/pdf.js';
 import { attendancePdf, pdfName } from '../../lib/reports.js';
-import { CheckIcon, DownloadIcon } from '../Icons.jsx';
-import { StatusBadge, fold } from './shared.jsx';
+import { ChatIcon, CheckIcon, DownloadIcon } from '../Icons.jsx';
+import { StatusBadge, firstName, fold } from './shared.jsx';
 
-function groupClasses(rows) {
+// Cuántos días hacia adelante se ven las clases aunque todavía no tengan reservas
+const CLASS_HORIZON_DAYS = 14;
+
+function teaches(staff, slot, discipline) {
+  if (staff.role === 'admin') return true;
+  return slot.coach ? slot.coach === staff.coachName : (discipline?.coaches ?? []).includes(staff.coachName);
+}
+
+function groupClasses(rows, config, staff) {
   const map = new Map();
   for (const row of rows) {
     const key = `${row.date}|${row.slotId}`;
     if (!map.has(key)) {
       map.set(key, {
         key,
+        slotId: row.slotId,
         date: row.date,
         time: row.time,
         discipline: row.discipline,
@@ -24,6 +34,29 @@ function groupClasses(rows) {
       });
     }
     map.get(key).people.push(row);
+  }
+  // Las próximas clases del horario aparecen aunque nadie haya reservado, para pasar lista o agregar a alguien
+  const today = todayISO();
+  for (const slot of config?.slots ?? []) {
+    const discipline = config.disciplines.find((item) => item.slug === slot.discipline);
+    if (!teaches(staff, slot, discipline)) continue;
+    for (let ahead = 0; ahead <= CLASS_HORIZON_DAYS; ahead += 1) {
+      const date = addDaysISO(today, ahead);
+      if (parseISO(date).getDay() !== slot.weekday) continue;
+      const key = `${date}|${slot.id}`;
+      if (map.has(key)) continue;
+      map.set(key, {
+        key,
+        slotId: slot.id,
+        date,
+        time: slot.time,
+        discipline: discipline?.name ?? slot.discipline,
+        slug: slot.discipline,
+        coach: slot.coach || listNames(discipline?.coaches ?? [], 'o'),
+        capacity: slot.capacity,
+        people: [],
+      });
+    }
   }
   return [...map.values()].map((group) => {
     const active = group.people.filter((row) => row.status !== 'cancelada');
@@ -36,9 +69,115 @@ function groupClasses(rows) {
   });
 }
 
-function Roster({ group, token, patchRow, onError, address }) {
+function reminderText(row, group, address) {
+  const today = todayISO();
+  const when =
+    group.date === today ? 'hoy' : group.date === addDaysISO(today, 1) ? 'mañana' : `el ${formatDateLong(group.date)}`;
+  const parts = [
+    `¡Hola, ${firstName(row.fullName)}! Te recordamos tu clase de ${group.discipline} ${when} a las ${formatTime(group.time)} en Tribu Fit Club${address ? ` (${address})` : ''}.`,
+  ];
+  if (row.status === 'pendiente') parts.push('Recuerda mandar tu pago por Zelle para conservar tu lugar.');
+  parts.push('¡Te esperamos!');
+  return parts.join(' ');
+}
+
+const EMPTY_PERSON = { fullName: '', phone: '', tea: 'frio', flavorId: '', paid: true };
+
+function AddPerson({ group, token, flavors, addRow, onError, onDone }) {
+  const [form, setForm] = useState(EMPTY_PERSON);
+  const [saving, setSaving] = useState(false);
+  const update = (changes) => setForm((current) => ({ ...current, ...changes }));
+  const id = `agregar-${group.key.replace('|', '-')}`;
+
+  async function submit(event) {
+    event.preventDefault();
+    setSaving(true);
+    try {
+      const row = await api.admin.addReservation(token, {
+        slotId: group.slotId,
+        date: group.date,
+        fullName: form.fullName,
+        phone: form.phone,
+        tea: form.tea,
+        flavorId: Number(form.flavorId),
+        paid: form.paid,
+      });
+      addRow(row);
+      setForm(EMPTY_PERSON);
+      onDone(`${row.fullName} quedó en la lista${row.status === 'pagada' ? ' como pagada' : ''}.`);
+    } catch (requestError) {
+      onError(requestError);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <form className="add-person" onSubmit={submit}>
+      <div className="add-person-grid">
+        <div className="field">
+          <label htmlFor={`${id}-nombre`}>Nombre</label>
+          <input
+            id={`${id}-nombre`}
+            autoComplete="off"
+            maxLength={60}
+            required
+            value={form.fullName}
+            onChange={(event) => update({ fullName: event.target.value })}
+          />
+        </div>
+        <div className="field">
+          <label htmlFor={`${id}-tel`}>WhatsApp</label>
+          <input
+            id={`${id}-tel`}
+            type="tel"
+            inputMode="tel"
+            autoComplete="off"
+            placeholder="720 555 0142"
+            required
+            value={form.phone}
+            onChange={(event) => update({ phone: event.target.value })}
+          />
+        </div>
+        <div className="field">
+          <label htmlFor={`${id}-te`}>Té</label>
+          <select id={`${id}-te`} value={form.tea} onChange={(event) => update({ tea: event.target.value })}>
+            <option value="frio">Frío</option>
+            <option value="caliente">Caliente</option>
+          </select>
+        </div>
+        <div className="field">
+          <label htmlFor={`${id}-sabor`}>Batido</label>
+          <select id={`${id}-sabor`} required value={form.flavorId} onChange={(event) => update({ flavorId: event.target.value })}>
+            <option value="">Elige un sabor</option>
+            {flavors.map((flavor) => (
+              <option key={flavor.id} value={flavor.id}>
+                {flavor.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+      <label className="add-person-paid">
+        <input type="checkbox" checked={form.paid} onChange={(event) => update({ paid: event.target.checked })} />
+        Ya pagó
+      </label>
+      <button type="submit" className="button button-primary button-small" disabled={saving || !form.fullName.trim() || !form.phone || !form.flavorId}>
+        {saving ? 'Agregando…' : 'Agregar a la clase'}
+      </button>
+    </form>
+  );
+}
+
+function Roster({ group, token, staff, patchRow, addRow, onError, config }) {
+  const address = config?.studio?.address;
+  const isAdmin = staff.role === 'admin';
+  const isUpcoming = group.date >= todayISO();
+  const full = group.active.length >= group.capacity;
   const [busyId, setBusyId] = useState(null);
   const [search, setSearch] = useState('');
+  const [adding, setAdding] = useState(false);
+  const [note, setNote] = useState('');
   const term = fold(search.trim());
   const people = [...group.active]
     .sort((a, b) => a.fullName.localeCompare(b.fullName, 'es'))
@@ -67,6 +206,11 @@ function Roster({ group, token, patchRow, onError, address }) {
 
   return (
     <div className="roster">
+      {note && (
+        <p className="team-message" role="status">
+          {note}
+        </p>
+      )}
       <div className="roster-tools">
         {group.active.length > 6 && (
           <input
@@ -78,14 +222,32 @@ function Roster({ group, token, patchRow, onError, address }) {
             onChange={(event) => setSearch(event.target.value)}
           />
         )}
-        <button type="button" className="button button-ghost button-small" onClick={download}>
+        <button type="button" className="button button-ghost button-small" onClick={download} disabled={group.active.length === 0}>
           <DownloadIcon size={18} />
           Lista en PDF
         </button>
+        {isAdmin && isUpcoming && !full && (
+          <button type="button" className="button button-ghost button-small" aria-expanded={adding} onClick={() => setAdding(!adding)}>
+            {adding ? 'Cerrar' : 'Agregar persona'}
+          </button>
+        )}
       </div>
+      {adding && (
+        <AddPerson
+          group={group}
+          token={token}
+          flavors={config?.flavors ?? []}
+          addRow={addRow}
+          onError={onError}
+          onDone={(message) => {
+            setNote(message);
+            setAdding(false);
+          }}
+        />
+      )}
 
       {group.active.length === 0 ? (
-        <p className="muted">Todavía no hay reservas para esta clase.</p>
+        <p className="muted">{isUpcoming ? 'Todavía no hay reservas para esta clase.' : 'Nadie reservó esta clase.'}</p>
       ) : (
         <ul className="roster-list">
           {people.map((row) => (
@@ -97,6 +259,18 @@ function Roster({ group, token, patchRow, onError, address }) {
                 </span>
               </span>
               <StatusBadge status={row.status} />
+              {isAdmin && isUpcoming && row.phone && (
+                <a
+                  className="roster-remind"
+                  href={whatsappLink(row.phone, reminderText(row, group, address))}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label={`Mandar recordatorio por WhatsApp a ${row.fullName}`}
+                  title="Mandar recordatorio por WhatsApp"
+                >
+                  <ChatIcon size={18} />
+                </a>
+              )}
               <button
                 type="button"
                 className="roster-check"
@@ -116,10 +290,10 @@ function Roster({ group, token, patchRow, onError, address }) {
   );
 }
 
-export default function ClassesTab({ rows, token, patchRow, onError, config, staff }) {
+export default function ClassesTab({ rows, token, patchRow, addRow, onError, config, staff }) {
   const [view, setView] = useState('proximas');
   const today = todayISO();
-  const classes = useMemo(() => groupClasses(rows), [rows]);
+  const classes = useMemo(() => groupClasses(rows, config, staff), [rows, config, staff]);
   const upcoming = classes.filter((group) => group.date >= today).sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
   const past = classes
     .filter((group) => group.date < today)
@@ -194,7 +368,15 @@ export default function ClassesTab({ rows, token, patchRow, onError, config, sta
                     exit={{ height: 0, opacity: 0 }}
                     transition={{ duration: 0.28, ease: [0.2, 0.7, 0.2, 1] }}
                   >
-                    <Roster group={group} token={token} patchRow={patchRow} onError={onError} address={config?.studio?.address} />
+                    <Roster
+                      group={group}
+                      token={token}
+                      staff={staff}
+                      patchRow={patchRow}
+                      addRow={addRow}
+                      onError={onError}
+                      config={config}
+                    />
                   </motion.div>
                 )}
               </AnimatePresence>

@@ -10,6 +10,7 @@ import helmet from 'helmet';
 import { ZodError } from 'zod';
 import { pool } from './db.js';
 import { adminTokenProblem } from './auth.js';
+import { releaseExpiredSoon } from './booking.js';
 import adminRouter from './routes/admin.js';
 import publicRouter from './routes/public.js';
 import { HttpError } from './utils.js';
@@ -54,7 +55,7 @@ app.use((req, res, next) => {
 });
 
 if (allowedOrigins.length) {
-  app.use('/api', cors({ origin: allowedOrigins, methods: ['GET', 'POST', 'PATCH'], maxAge: 600 }));
+  app.use('/api', cors({ origin: allowedOrigins, methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE'], maxAge: 600 }));
 }
 
 // Solo JSON y pequeño: un formulario de otra página no puede mandar reservas a escondidas.
@@ -156,7 +157,10 @@ app.use((error, req, res, next) => {
     // Los mensajes propios están en español; los genéricos de zod (en inglés) se cambian por uno amable
     const message = error.issues[0]?.message ?? '';
     const isGeneric = !message || /^(Invalid|Expected|Required|String|Number|Unrecognized)/.test(message);
-    res.status(400).json({ error: isGeneric ? 'Revisa los datos de tu reserva e intenta de nuevo.' : message });
+    const fallback = req.path.startsWith('/api/admin')
+      ? 'Revisa los datos e intenta de nuevo.'
+      : 'Revisa los datos de tu reserva e intenta de nuevo.';
+    res.status(400).json({ error: isGeneric ? fallback : message });
     return;
   }
   if (error instanceof HttpError) {
@@ -186,6 +190,9 @@ if (tokenProblem) {
 const server = app.listen(PORT, () => {
   console.log(`Tribu Fit Club API en http://localhost:${PORT}`);
 });
+
+// Cada 10 minutos libera los lugares que no se pagaron a tiempo (también se revisa al reservar o ver lugares)
+setInterval(releaseExpiredSoon, 10 * 60 * 1000).unref();
 
 // Apagado ordenado: termina las solicitudes en curso y cierra la base de datos
 function shutdown(signal) {

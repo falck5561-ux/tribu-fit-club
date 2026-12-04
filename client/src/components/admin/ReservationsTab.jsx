@@ -3,7 +3,37 @@ import { useMemo, useState } from 'react';
 import { api } from '../../lib/api.js';
 import { formatDateShort, formatTime, todayISO } from '../../lib/dates.js';
 import { formatPhone, whatsappLink } from '../../lib/links.js';
-import { StatusBadge, fold } from './shared.jsx';
+import { downloadFile } from '../../lib/pdf.js';
+import { DownloadIcon } from '../Icons.jsx';
+import { STATUS_LABEL, StatusBadge, fold } from './shared.jsx';
+
+// Archivo para Excel: separado por comas, con BOM para que se vean bien los acentos
+function csvFor(rows) {
+  const cell = (value) => {
+    const text = String(value ?? '');
+    return /[",\n;]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+  };
+  const header = ['Código', 'Clase', 'Fecha', 'Hora', 'Nombre', 'Teléfono', 'Correo', 'Té', 'Batido', 'Estado', 'Llegó', 'Reservó'];
+  const lines = rows.map((row) =>
+    [
+      row.code,
+      row.discipline,
+      row.date,
+      formatTime(row.time),
+      row.fullName,
+      row.phone ? formatPhone(row.phone) : '',
+      row.email ?? '',
+      row.tea === 'frio' ? 'Frío' : 'Caliente',
+      row.flavor,
+      row.status === 'cancelada' && row.cancelReason === 'sin_pago' ? 'Liberada sin pago' : STATUS_LABEL[row.status],
+      row.checkedInAt ? 'Sí' : '',
+      row.createdAt ? new Date(row.createdAt).toLocaleString('es-MX') : '',
+    ]
+      .map(cell)
+      .join(','),
+  );
+  return `\uFEFF${[header.join(','), ...lines].join('\r\n')}`;
+}
 
 const FILTERS = [
   { id: 'proximas', label: 'Próximas' },
@@ -42,15 +72,25 @@ export default function ReservationsTab({ rows, token, patchRow, onError }) {
       })
       .sort((a, b) =>
         filter === 'proximas' ? a.date.localeCompare(b.date) || a.time.localeCompare(b.time) : b.date.localeCompare(a.date),
-      )
-      .slice(0, 300);
+      );
   }, [rows, filter, search, today]);
+  const shown = visible.slice(0, 300);
+
+  function exportCsv() {
+    const label = FILTERS.find((item) => item.id === filter)?.label ?? 'Reservas';
+    downloadFile(new Blob([csvFor(visible)], { type: 'text/csv;charset=utf-8' }), `Reservas ${label} ${today}.csv`);
+  }
 
   async function changeStatus(row, status) {
     setBusyId(row.id);
     try {
       const result = await api.admin.setStatus(token, row.id, status);
-      patchRow(row.id, { status: result.status, paidConfirmedAt: result.paidConfirmedAt ?? null });
+      patchRow(row.id, {
+        status: result.status,
+        paidConfirmedAt: result.paidConfirmedAt ?? null,
+        cancelReason: null,
+        updatedAt: new Date().toISOString(),
+      });
     } catch (requestError) {
       onError(requestError);
     } finally {
@@ -80,6 +120,19 @@ export default function ReservationsTab({ rows, token, patchRow, onError }) {
         ))}
       </div>
 
+      {visible.length > 0 && (
+        <div className="admin-export">
+          <span className="muted">
+            {visible.length} {visible.length === 1 ? 'reserva' : 'reservas'}
+            {visible.length > shown.length && `, se muestran las primeras ${shown.length}`}
+          </span>
+          <button type="button" className="button button-ghost button-small" onClick={exportCsv}>
+            <DownloadIcon size={18} />
+            Descargar para Excel
+          </button>
+        </div>
+      )}
+
       {visible.length === 0 ? (
         <p className="admin-empty">
           {search.trim()
@@ -103,7 +156,7 @@ export default function ReservationsTab({ rows, token, patchRow, onError }) {
               </tr>
             </thead>
             <tbody>
-              {visible.map((row) => (
+              {shown.map((row) => (
                 <tr key={row.id} className={`status-${row.status}`}>
                   <td data-l="Código">
                     <code>{row.code}</code>
@@ -126,7 +179,7 @@ export default function ReservationsTab({ rows, token, patchRow, onError }) {
                     Té {row.tea === 'frio' ? 'frío' : 'caliente'}, {row.flavor}
                   </td>
                   <td data-l="Estado">
-                    <StatusBadge status={row.status} />
+                    <StatusBadge status={row.status} reason={row.cancelReason} />
                   </td>
                   <td data-l="Acciones">
                     <div className="admin-actions">

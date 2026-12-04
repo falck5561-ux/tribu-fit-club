@@ -240,7 +240,11 @@ viewerSaver();
  * Devuelve true si se entregó, false si la persona lo canceló o no se pudo.
  */
 export async function downloadPdf(doc, filename, meta) {
-  const blob = new Blob([doc.bytes(meta)], { type: 'application/pdf' });
+  return downloadFile(new Blob([doc.bytes(meta)], { type: 'application/pdf' }), filename);
+}
+
+/** Descarga cualquier archivo generado en el navegador (PDF, CSV para Excel…) */
+export async function downloadFile(blob, filename) {
   const saver = await viewerSaver();
   if (saver) {
     try {

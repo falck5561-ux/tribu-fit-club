@@ -1353,7 +1353,8 @@ p { text-wrap: pretty; }
 
 .slot {
   display: grid;
-  grid-template-columns: 190px minmax(0, 1fr) auto auto;
+  /* Ancho para la hora más larga ("10:30 a.m.") sin que se encime con el día */
+  grid-template-columns: 232px minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 12px 28px;
   padding: 24px 14px;
@@ -1366,7 +1367,7 @@ p { text-wrap: pretty; }
 .slot-time {
   display: flex;
   align-items: baseline;
-  gap: 6px;
+  gap: 8px;
   margin: 0;
   white-space: nowrap;
 }
@@ -1375,6 +1376,7 @@ p { text-wrap: pretty; }
   font-variant-numeric: tabular-nums;
 }
 .slot-period {
+  flex: none;
   color: var(--ink-soft);
   font-size: 16px;
   font-weight: 600;
@@ -4037,3 +4039,310 @@ p { text-wrap: pretty; }
   .visit:has(.location) .location { grid-area: map; }
   .visit:has(.location) .contact-list { grid-area: contacts; }
 }
+
+/* =====================================================================
+   Panel: horarios, agregar persona, recordatorios y descarga para Excel
+   ===================================================================== */
+
+.button-danger {
+  --b-bg: var(--cycling);
+  --b-ink: #fff;
+}
+.button-danger:hover:not(:disabled) { --b-bg: color-mix(in srgb, var(--cycling) 85%, #000); }
+
+.schedule-admin-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+.schedule-admin-head .admin-h2 { margin-bottom: 0; }
+.schedule-admin .admin-help { margin-top: 8px; }
+
+.week-list {
+  display: grid;
+  gap: 18px;
+  margin-bottom: 8px;
+}
+.week-day h3 {
+  margin: 0 0 8px;
+  color: var(--ink-soft);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.week-day ul {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.slot-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px 18px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--tone, var(--brass));
+  border-radius: 18px;
+  background: var(--surface);
+}
+.slot-card.is-paused {
+  border-left-color: var(--line-strong);
+  opacity: 0.72;
+}
+.slot-card.is-editing,
+.slot-card:has(.slot-form) {
+  display: block;
+  border-left-color: var(--brass);
+}
+.schedule-admin > .slot-card.is-editing { margin: 10px 0 18px; overflow: hidden; }
+
+.slot-main {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+.sched-time {
+  flex: none;
+  min-width: 5.2em;
+  font: 400 22px / 1 var(--display);
+}
+.sched-info {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.sched-info strong {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  font-size: 17px;
+}
+.sched-info > span {
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+.slot-paused {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--hover);
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.slot-actions,
+.slot-confirm,
+.slot-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.slot-confirm span {
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+.slot-form-actions { justify-content: flex-start; }
+
+.slot-form-grid,
+.add-person-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px 14px;
+  margin-bottom: 14px;
+}
+.slot-form .field,
+.add-person .field,
+.discipline-form .field,
+.booking-settings .field { margin: 0; }
+
+.discipline-list {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+.discipline-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+}
+.discipline-info {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.discipline-info > span {
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+.discipline-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 17px;
+}
+.discipline-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  align-items: end;
+  gap: 12px 14px;
+  width: 100%;
+}
+.discipline-form .discipline-name { grid-column: 1 / -1; }
+.discipline-form .slot-form-actions { grid-column: 1 / -1; }
+
+.booking-settings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  align-items: end;
+  gap: 14px 16px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--surface);
+}
+.booking-settings-note {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 14px;
+}
+.booking-settings .button { justify-self: start; }
+
+.release-now {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 18px;
+  margin-top: 12px;
+  padding: 16px 18px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 20px;
+}
+.release-now p {
+  margin: 2px 0 0;
+  font-size: 14px;
+}
+
+/* Agregar persona a una clase */
+.add-person {
+  display: grid;
+  gap: 12px;
+  margin: 4px 0 12px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--tone, var(--brass)) 6%, var(--surface));
+}
+.add-person-grid { margin-bottom: 0; }
+.add-person-paid {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+}
+.add-person-paid input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--pilates);
+}
+.add-person .button { justify-self: start; }
+.roster .team-message { margin: 4px 0 10px; }
+
+/* Recordatorio por WhatsApp en la lista de la clase */
+.roster-list li { grid-template-columns: minmax(0, 1fr) auto auto auto; }
+.roster-remind {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  color: var(--ink-soft);
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+.roster-remind:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+@media (max-width: 560px) {
+  .roster-list li { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .roster-remind { grid-column: 2; grid-row: 1 / span 2; }
+  .roster-check { grid-column: 3; }
+  .slot-card { grid-template-columns: minmax(0, 1fr); }
+  .slot-actions,
+  .slot-confirm { justify-content: flex-start; }
+}
+
+/* Descargar para Excel */
+.admin-export {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  margin: 4px 0 12px;
+  font-size: 14px;
+}
+
+/* Pase: lugar liberado o reserva cancelada */
+.report-off {
+  display: grid;
+  gap: 12px;
+  padding: 16px 18px;
+  border: 1px solid color-mix(in srgb, var(--cycling) 40%, transparent);
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--cycling) 8%, var(--surface));
+}
+.report-off p { margin: 0; }
+.report-off .button { justify-self: start; }
+
+.demo-entry {
+  display: grid;
+  gap: 10px;
+}
+.demo-entry-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Listas desplegables del panel (horarios, ajustes, agregar persona) con el mismo estilo que los campos */
+.slot-form select,
+.add-person select,
+.booking-settings select {
+  width: 100%;
+  min-height: 52px;
+  padding: 0 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--ink);
+  font: 500 16px var(--sans);
+}
+.slot-form select:focus-visible,
+.add-person select:focus-visible,
+.booking-settings select:focus-visible {
+  border-color: transparent;
+  outline: 2px solid var(--brass);
+}
+.slot-form input,
+.add-person input:not([type='checkbox']),
+.discipline-form input { width: 100%; }

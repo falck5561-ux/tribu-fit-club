@@ -60,7 +60,6 @@ export default function ZellePay({ zelle = {}, amount = 20, code, headingLevel =
       {zelle.qr && zelle.contact && (
         <p className="zelle-tip">¿Pagas desde este mismo celular? Copia el número y pégalo en Zelle.</p>
       )}
-      {!zelle.contact && <p className="sample-note">Teléfono de Zelle por confirmar.</p>}
     </section>
   );
 }

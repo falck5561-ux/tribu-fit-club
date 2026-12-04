@@ -1,8 +1,8 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import { bookingSettings, releaseExpiredSoon } from '../booking.js';
 import { query, withTransaction } from '../db.js';
 import {
-  BOOKING_WINDOW_DAYS,
   HttpError,
   MAX_PENDING_PER_PHONE,
   addDays,
@@ -23,8 +23,9 @@ async function loadSettings(db = { query }) {
 // Todo lo que la página necesita para dibujarse
 router.get('/config', async (req, res, next) => {
   try {
-    const [settings, disciplines, slots, flavors] = await Promise.all([
+    const [settings, booking, disciplines, slots, flavors] = await Promise.all([
       loadSettings(),
+      bookingSettings(),
       query('SELECT slug, name, summary, description, coaches, capacity FROM disciplines ORDER BY sort, name'),
       query(`
         SELECT s.id,
@@ -36,7 +37,7 @@ router.get('/config', async (req, res, next) => {
                COALESCE(s.capacity, d.capacity) AS capacity
           FROM class_slots s
           JOIN disciplines d ON d.slug = s.discipline_slug
-         WHERE s.active
+         WHERE s.active AND s.archived_at IS NULL
          ORDER BY s.weekday, s.start_time`),
       query('SELECT id, name, color FROM flavors WHERE active ORDER BY sort, id'),
     ]);
@@ -45,7 +46,8 @@ router.get('/config', async (req, res, next) => {
     res.json({
       studio: settings.studio,
       policies: settings.policies ?? [],
-      bookingWindowDays: BOOKING_WINDOW_DAYS,
+      bookingWindowDays: booking.windowDays,
+      releaseHours: booking.releaseHours,
       disciplines: disciplines.rows,
       slots: slots.rows,
       flavors: flavors.rows,
@@ -65,6 +67,7 @@ router.get('/availability', async (req, res, next) => {
     if (to < from || to > addDays(from, 62)) {
       throw new HttpError(400, 'El rango de fechas no es válido.');
     }
+    await releaseExpiredSoon();
     const { rows } = await query(
       `SELECT slot_id AS "slotId",
               to_char(class_date, 'YYYY-MM-DD') AS date,
@@ -86,13 +89,16 @@ router.post('/reservations', async (req, res, next) => {
   try {
     const input = reservationInput.parse(req.body ?? {});
     if (input.website) throw new HttpError(400, 'No pudimos procesar tu reserva. Intenta de nuevo.');
+    await releaseExpiredSoon();
 
     const reservation = await withTransaction(async (db) => {
+      const { windowDays } = await bookingSettings(db);
       // Bloquea el horario para que dos personas no tomen el último lugar al mismo tiempo
       const {
         rows: [slot],
       } = await db.query(
         `SELECT s.id, s.weekday, COALESCE(s.capacity, d.capacity) AS capacity, s.active,
+                (s.archived_at IS NOT NULL) AS archived,
                 to_char(s.start_time, 'HH24:MI') AS time,
                 d.name AS discipline
            FROM class_slots s
@@ -101,14 +107,14 @@ router.post('/reservations', async (req, res, next) => {
           FOR UPDATE OF s`,
         [input.slotId],
       );
-      if (!slot || !slot.active) throw new HttpError(404, 'Esa clase ya no está disponible.');
+      if (!slot || !slot.active || slot.archived) throw new HttpError(404, 'Esa clase ya no está disponible.');
       if (weekdayOf(input.date) !== slot.weekday) {
         throw new HttpError(400, 'La fecha no coincide con el día de esa clase.');
       }
 
       const today = todayIn();
-      if (input.date < today || input.date > addDays(today, BOOKING_WINDOW_DAYS)) {
-        throw new HttpError(400, `Solo se puede reservar dentro de los próximos ${BOOKING_WINDOW_DAYS} días.`);
+      if (input.date < today || input.date > addDays(today, windowDays)) {
+        throw new HttpError(400, `Solo se puede reservar dentro de los próximos ${windowDays} días.`);
       }
       if (input.date === today && slot.time <= nowTimeIn()) {
         throw new HttpError(400, 'Esa clase ya empezó. Elige otra fecha.');
@@ -225,6 +231,7 @@ router.get('/reservations/:code', async (req, res, next) => {
       `SELECT r.code, r.status, to_char(r.class_date, 'YYYY-MM-DD') AS date,
               to_char(s.start_time, 'HH24:MI') AS time, d.name AS discipline,
               r.paid_reported_at AS "paidReportedAt", r.paid_confirmed_at AS "paidConfirmedAt",
+              r.cancel_reason AS "cancelReason",
               (p.reservation_id IS NOT NULL) AS "hasProof"
          FROM reservations r
          JOIN class_slots s ON s.id = r.slot_id
@@ -269,12 +276,19 @@ router.post('/reservations/:code/payment-report', async (req, res, next) => {
     const result = await withTransaction(async (db) => {
       const {
         rows: [reservation],
-      } = await db.query('SELECT id, status FROM reservations WHERE code = $1 AND phone = $2 FOR UPDATE', [
+      } = await db.query('SELECT id, status, cancel_reason FROM reservations WHERE code = $1 AND phone = $2 FOR UPDATE', [
         code,
         input.phone,
       ]);
       if (!reservation) throw new HttpError(404, 'No encontramos esa reserva.');
-      if (reservation.status === 'cancelada') throw new HttpError(409, 'Esa reserva está cancelada. Escríbenos por WhatsApp.');
+      if (reservation.status === 'cancelada') {
+        throw new HttpError(
+          409,
+          reservation.cancel_reason === 'sin_pago'
+            ? 'Tu lugar se liberó porque no nos llegó el pago a tiempo. Si ya pagaste, escríbenos por WhatsApp y te lo apartamos de nuevo.'
+            : 'Esa reserva está cancelada. Escríbenos por WhatsApp.',
+        );
+      }
 
       if (proofBytes) {
         await db.query(

@@ -1,7 +1,7 @@
 // Crea las tablas y carga los datos iniciales: npm run db:setup
 // Si las tablas ya existen no cambia nada, así que se puede correr en cada publicación.
 import '../src/env.js';
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
@@ -48,18 +48,26 @@ const client = new pg.Client({
 try {
   await client.connect();
   const { rows } = await client.query("SELECT to_regclass('public.reservations') AS existing");
+  // Todo o nada: si algo falla, no quedan tablas ni cambios a medias
+  await client.query('BEGIN');
   if (rows[0].existing) {
-    console.log('La base ya tiene las tablas de Tribu. No se cambió nada.');
+    console.log('La base ya tiene las tablas de Tribu.');
   } else {
-    // Todo o nada: si algo falla, no quedan tablas a medias
-    await client.query('BEGIN');
     for (const file of ['schema.sql', 'seed.sql']) {
       await client.query(await readFile(path.join(dbDir, file), 'utf8'));
       console.log(`✓ ${file}`);
     }
-    await client.query('COMMIT');
-    console.log('Base de datos lista.');
   }
+  // Actualizaciones (db/migrations): cada una se puede correr muchas veces sin cambiar lo que ya está
+  const migrations = (await readdir(path.join(dbDir, 'migrations')).catch(() => []))
+    .filter((name) => name.endsWith('.sql'))
+    .sort();
+  for (const name of migrations) {
+    await client.query(await readFile(path.join(dbDir, 'migrations', name), 'utf8'));
+    console.log(`✓ ${name}`);
+  }
+  await client.query('COMMIT');
+  console.log('Base de datos lista.');
 } catch (error) {
   await client.query('ROLLBACK').catch(() => {});
   console.error(`No se pudo preparar la base de datos (${host}): ${describe(error)}`);

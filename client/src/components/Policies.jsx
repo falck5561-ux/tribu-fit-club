@@ -4,7 +4,6 @@ import { RevealTitle } from './Effects.jsx';
 
 export default function Policies({ policies }) {
   const [open, setOpen] = useState(0);
-  const pending = policies.filter((policy) => policy.confirmed === false).map((policy) => policy.q.replace(/[¿?]/g, ''));
 
   return (
     <section className="band" id="politicas" aria-labelledby="politicas-titulo">
@@ -12,9 +11,6 @@ export default function Policies({ policies }) {
         <div className="section-head">
           <RevealTitle id="politicas-titulo">Antes de tu primera clase</RevealTitle>
           <p className="section-lead">Todo lo que necesitas saber para llegar con confianza.</p>
-          {pending.length > 0 && (
-            <p className="sample-note">Respuestas propuestas, por confirmar con Tribu: {pending.join(', ').toLowerCase()}.</p>
-          )}
         </div>
 
         <ul className="accordion">
