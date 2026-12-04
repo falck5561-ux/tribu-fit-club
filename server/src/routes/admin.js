@@ -213,10 +213,10 @@ router.patch('/reservations/:id', requireAdmin, async (req, res, next) => {
 
       const { rows } = await db.query(
         `UPDATE reservations
-            SET status = $2,
+            SET status = $2::reservation_status,
                 cancel_reason = NULL,
-                paid_confirmed_at = CASE WHEN $2 = 'pagada' THEN COALESCE(paid_confirmed_at, now()) ELSE NULL END,
-                confirmed_by = CASE WHEN $2 = 'pagada' THEN $3 ELSE NULL END
+                paid_confirmed_at = CASE WHEN $2::reservation_status = 'pagada' THEN COALESCE(paid_confirmed_at, now()) ELSE NULL END,
+                confirmed_by = CASE WHEN $2::reservation_status = 'pagada' THEN $3::int ELSE NULL END
           WHERE id = $1
           RETURNING id, code, status, paid_confirmed_at AS "paidConfirmedAt"`,
         [id, status, req.staff.id],
@@ -240,8 +240,8 @@ router.post('/reservations/:id/check-in', async (req, res, next) => {
     const { present } = z.object({ present: z.boolean() }).strict().parse(req.body ?? {});
     const { rows } = await query(
       `UPDATE reservations r
-          SET checked_in_at = CASE WHEN $2 THEN now() ELSE NULL END,
-              checked_in_by = CASE WHEN $2 THEN $3 ELSE NULL END
+          SET checked_in_at = CASE WHEN $2::boolean THEN now() ELSE NULL END,
+              checked_in_by = CASE WHEN $2::boolean THEN $3::int ELSE NULL END
          FROM class_slots s
          JOIN disciplines d ON d.slug = s.discipline_slug
         WHERE r.id = $4 AND s.id = r.slot_id AND r.status <> 'cancelada'
