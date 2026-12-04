@@ -246,7 +246,11 @@ export default function BookingSheet({ config, taken, now, initial, onClose, onB
   return (
     <Sheet
       ref={bodyRef}
-      title={step === 3 ? t('¡Clase reservada!', 'Class booked!') : t('Reserva tu clase', 'Book your class')}
+      title={
+        step === 3 && booked
+          ? t(`¡Te esperamos, ${booked.person.fullName.split(' ')[0]}!`, `See you there, ${booked.person.fullName.split(' ')[0]}!`)
+          : t('Reserva tu clase', 'Book your class')
+      }
       titleId="reserva-titulo"
       onClose={onClose}
       head={head}
@@ -264,7 +268,9 @@ export default function BookingSheet({ config, taken, now, initial, onClose, onB
         >
           {step === 0 && (
             <div className="pick-list">
-              <p className="step-intro">{t('¿Qué clase se te antoja? Elige el día que mejor te quede.', 'Which class are you in the mood for? Pick the day that works best.')}</p>
+              <p className="step-intro">
+                {t('¿Qué se te antoja sudar hoy? Elige tu clase y el día que mejor te quede.', 'What do you feel like sweating today? Pick your class and the day that works best.')}
+              </p>
               {options.map(({ slot, discipline, dates }) => (
                 <fieldset key={slot.id} className={`pick-group tone-${slot.discipline}`}>
                   <legend>
@@ -338,7 +344,7 @@ export default function BookingSheet({ config, taken, now, initial, onClose, onB
 
               <div className="field-group">
                 <p className="field-label" id="sabor-label">
-                  {t('Elige el sabor de tu batido de proteína', 'Pick your protein shake flavor')}
+                  {t('¿De qué sabor quieres tu batido de proteína al terminar?', 'Which protein shake flavor do you want after class?')}
                 </p>
                 <div className="flavor-grid" role="group" aria-labelledby="sabor-label">
                   {flavors.map((item) => {
@@ -497,8 +503,8 @@ export default function BookingSheet({ config, taken, now, initial, onClose, onB
               <Confetti />
               <p className="success-lead">
                 {t(
-                  `¡Qué emoción! Tu lugar en ${booked.result.discipline} ya está apartado. Para que sea tuyo, paga aquí por Zelle y toca «Ya pagué».`,
-                  `So exciting! Your spot in ${booked.result.discipline} is on hold. To make it yours, pay here via Zelle and tap "I've paid".`,
+                  `¡Ya tienes lugar en ${booked.result.discipline}! Solo falta un paso para que sea 100% tuyo: paga aquí por Zelle y toca «Ya pagué».`,
+                  `You've got a spot in ${booked.result.discipline}! One last step to make it 100% yours: pay here via Zelle and tap "I've paid".`,
                 )}
               </p>
               <PassView pass={booked} config={config} now={now} fresh onUpdate={onPassUpdate} />
@@ -510,8 +516,8 @@ export default function BookingSheet({ config, taken, now, initial, onClose, onB
                 </div>
                 <p className="wa-hint">
                   {t(
-                    'Mándalo para que el enlace a tu pase se quede en tu WhatsApp.',
-                    'Send it so the link to your pass stays in your WhatsApp.',
+                    'Mándanoslo y así el enlace a tu pase se queda guardado en tu WhatsApp.',
+                    'Send it to us and the link to your pass stays saved in your WhatsApp.',
                   )}
                 </p>
                 <p className="wa-bubble">

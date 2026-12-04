@@ -5,6 +5,20 @@ import { tidyName } from './validation.js';
 
 const teaName = (tea) => (tea === 'frio' ? t('frío', 'iced') : t('caliente', 'hot'));
 
+/** Porra al final de cada mensaje, según la clase */
+function cheer(row) {
+  const slug = row.disciplineSlug ?? row.slug ?? String(row.discipline ?? '').toLowerCase();
+  return (
+    {
+      cycling: t('¡Ya queremos verte pedalear!', "We can't wait to see you ride!"),
+      jump: t('¡Ya queremos verte brincar!', "We can't wait to see you jump!"),
+      pilates: t('¡Ya queremos verte en el mat!', "We can't wait to see you on the mat!"),
+      barre: t('¡Ya queremos verte en la barra!', "We can't wait to see you at the barre!"),
+      boxing: t('¡Ya queremos verte soltar golpes!', "We can't wait to see you throw some punches!"),
+    }[slug] ?? t('¡Ya queremos verte en clase!', "We can't wait to see you in class!")
+  );
+}
+
 /**
  * Mensaje de WhatsApp para Tribu con todo lo que eligió la persona y el enlace a su pase,
  * así el enlace se queda en su chat y lo encuentra aunque cambie de navegador.
@@ -15,7 +29,7 @@ export function buildReservationMessage(reservation, person, flavorName = reserv
   return [
     t('*Nueva reserva en Tribu Fit Club*', '*New booking at Tribu Fit Club*'),
     '',
-    t('¡Hola, Tribu! Acabo de reservar mi clase.', 'Hi Tribu! I just booked my class.'),
+    t('¡Hola, Tribu! Ya aparté mi lugar y voy con todo.', "Hi Tribu! I just saved my spot and I'm all in."),
     '',
     `*${t('Código', 'Code')}:* ${reservation.code}`,
     `*${t('Clase', 'Class')}:* ${reservation.discipline}`,
@@ -41,11 +55,11 @@ export function buildPaymentReminder(row, price = 20, zelle = null) {
     const first = tidyName(row.fullName).split(' ')[0];
     const to = zelle?.contact ? t(` al ${zelle.contact} (${zelle.name})`, ` to ${zelle.contact} (${zelle.name})`) : '';
     return [
-      t(`¡Hola, ${first}! Te escribimos de Tribu Fit Club.`, `Hi ${first}! This is Tribu Fit Club.`),
+      t(`¡Hola, ${first}! Aquí Tribu Fit Club.`, `Hi ${first}! It's Tribu Fit Club.`),
       '',
       t(
-        `Tu lugar en *${row.discipline}* el ${formatDateLong(row.date)} a las ${formatTime(row.time)} sigue apartado, pero todavía no vemos tu pago.`,
-        `Your spot in *${row.discipline}* on ${formatDateLong(row.date)} at ${formatTime(row.time)} is on hold, but we haven't seen your payment yet.`,
+        `Tu lugar en *${row.discipline}* el ${formatDateLong(row.date)} a las ${formatTime(row.time)} te está esperando. Solo nos falta tu pago para dejarlo listo.`,
+        `Your spot in *${row.discipline}* on ${formatDateLong(row.date)} at ${formatTime(row.time)} is waiting for you. We just need your payment to lock it in.`,
       ),
       '',
       t(
@@ -53,6 +67,8 @@ export function buildPaymentReminder(row, price = 20, zelle = null) {
         `Pay $${price} via Zelle${to} with your code *${row.code}* in the memo, then tap "I've paid" on your pass:`,
       ),
       passLink(row.code),
+      '',
+      cheer(row),
     ].join('\n');
   });
 }
@@ -62,15 +78,24 @@ export function buildPaymentConfirmed(row, price = 20) {
   return inLang(row.lang, () => {
     const first = tidyName(row.fullName).split(' ')[0];
     return [
-      t(`¡Hola, ${first}! Ya confirmamos tu pago de $${price}.`, `Hi ${first}! We've confirmed your $${price} payment.`),
       t(
-        `Tu clase: *${row.discipline}*, ${formatDateLong(row.date)} a las ${formatTime(row.time)}.`,
-        `Your class: *${row.discipline}*, ${formatDateLong(row.date)} at ${formatTime(row.time)}.`,
+        `¡Listo, ${first}! Tu pago de $${price} ya está confirmado y el lugar es 100% tuyo.`,
+        `You're all set, ${first}! Your $${price} payment is confirmed and the spot is 100% yours.`,
       ),
-      t(`Tu código es ${row.code}. Tu pase:`, `Your code is ${row.code}. Your pass:`),
+      '',
+      t(
+        `*${row.discipline}*, ${formatDateLong(row.date)} a las ${formatTime(row.time)}.`,
+        `*${row.discipline}*, ${formatDateLong(row.date)} at ${formatTime(row.time)}.`,
+      ),
+      t(
+        'Llega 10 minutitos antes. Al terminar te esperan tu té y tu batido.',
+        'Get there 10 minutes early. Your tea and shake are waiting for you after class.',
+      ),
+      '',
+      t(`Tu pase (código ${row.code}):`, `Your pass (code ${row.code}):`),
       passLink(row.code),
       '',
-      t('¡Nos vemos en clase!', 'See you in class!'),
+      cheer(row),
     ].join('\n');
   });
 }
@@ -91,23 +116,26 @@ export function buildClassReminder(row, { when, address, price = 20 } = {}) {
     const place = address ? ` (${address})` : '';
     const lines = [
       t(
-        `¡Hola, ${first}! Te recordamos tu clase de *${row.discipline}* ${day} a las ${formatTime(row.time)} en Tribu Fit Club${place}.`,
-        `Hi ${first}! A reminder of your *${row.discipline}* class ${day} at ${formatTime(row.time)} at Tribu Fit Club${place}.`,
+        `¡Hola, ${first}! ${capitalize(day)} a las ${formatTime(row.time)} te toca *${row.discipline}* en Tribu Fit Club${place}.`,
+        `Hi ${first}! ${capitalize(day)} at ${formatTime(row.time)} it's *${row.discipline}* time at Tribu Fit Club${place}.`,
       ),
+      t('Trae agua, ropa cómoda y muchas ganas.', 'Bring water, comfy clothes and lots of energy.'),
       '',
       row.status === 'pendiente'
         ? t(
-            `Para conservar tu lugar, paga $${price} por Zelle y toca «Ya pagué» en tu pase:`,
-            `To keep your spot, pay $${price} via Zelle and tap "I've paid" on your pass:`,
+            `Para que no pierdas tu lugar, paga $${price} por Zelle y toca «Ya pagué» en tu pase:`,
+            `So you don't lose your spot, pay $${price} via Zelle and tap "I've paid" on your pass:`,
           )
         : t('Tu pase:', 'Your pass:'),
       passLink(row.code),
       '',
-      t('¡Te esperamos!', 'See you there!'),
+      cheer(row),
     ];
     return lines.join('\n');
   });
 }
+
+const capitalize = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 
 const stripAccents = (text) => text.normalize('NFD').replace(/\p{M}/gu, '');
 

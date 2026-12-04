@@ -109,7 +109,7 @@ export default function Navbar({ theme, onToggleTheme, lang, onChangeLang, onBoo
   }, [open]);
 
   const close = () => setOpen(false);
-  const classes = ['nav', scrolled ? 'is-scrolled' : '', (overHero && theme === 'dark') || open ? 'on-dark' : '', open ? 'is-open' : '']
+  const classes = ['nav', scrolled ? 'is-scrolled' : '', overHero || open ? 'on-dark' : '', open ? 'is-open' : '']
     .filter(Boolean)
     .join(' ');
 

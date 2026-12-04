@@ -56,7 +56,7 @@ function setupCanvas(canvas) {
   return { ctx, size };
 }
 
-const CONFETTI_COLORS = ['#e6d2ae', '#f4e5c8', '#e2546f', '#f0a93a', '#6fc09a', '#d38ad6', '#7f92ea'];
+const CONFETTI_COLORS = ['#ff7a1f', '#ffb36b', '#ff5c9a', '#ffa53d', '#3fd8a6', '#c49bff', '#6fa8ff'];
 
 /** Confeti con los colores de las clases para celebrar la reserva */
 export function Confetti() {
