@@ -2,9 +2,11 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { bookingSettings, releaseExpiredSoon } from '../booking.js';
 import { query, withTransaction } from '../db.js';
+import { bi } from '../i18n.js';
 import {
   HttpError,
   MAX_PENDING_PER_PHONE,
+  STUDIO_TZ,
   addDays,
   makeReservationCode,
   nowTimeIn,
@@ -26,7 +28,10 @@ router.get('/config', async (req, res, next) => {
     const [settings, booking, disciplines, slots, flavors] = await Promise.all([
       loadSettings(),
       bookingSettings(),
-      query('SELECT slug, name, summary, description, coaches, capacity FROM disciplines ORDER BY sort, name'),
+      query(
+        `SELECT slug, name, summary, description, summary_en AS "summaryEn", description_en AS "descriptionEn", coaches, capacity
+           FROM disciplines ORDER BY sort, name`,
+      ),
       query(`
         SELECT s.id,
                s.discipline_slug AS discipline,
@@ -39,13 +44,15 @@ router.get('/config', async (req, res, next) => {
           JOIN disciplines d ON d.slug = s.discipline_slug
          WHERE s.active AND s.archived_at IS NULL
          ORDER BY s.weekday, s.start_time`),
-      query('SELECT id, name, color FROM flavors WHERE active ORDER BY sort, id'),
+      query('SELECT id, name, name_en AS "nameEn", color FROM flavors WHERE active ORDER BY sort, id'),
     ]);
 
     res.set('Cache-Control', 'public, max-age=60');
     res.json({
       studio: settings.studio,
       policies: settings.policies ?? [],
+      policiesEn: settings.policies_en ?? [],
+      timeZone: STUDIO_TZ,
       bookingWindowDays: booking.windowDays,
       releaseHours: booking.releaseHours,
       disciplines: disciplines.rows,
@@ -100,6 +107,8 @@ router.post('/reservations', async (req, res, next) => {
         `SELECT s.id, s.weekday, COALESCE(s.capacity, d.capacity) AS capacity, s.active,
                 (s.archived_at IS NOT NULL) AS archived,
                 to_char(s.start_time, 'HH24:MI') AS time,
+                s.duration_min AS duration,
+                s.discipline_slug AS slug,
                 d.name AS discipline
            FROM class_slots s
            JOIN disciplines d ON d.slug = s.discipline_slug
@@ -114,7 +123,10 @@ router.post('/reservations', async (req, res, next) => {
 
       const today = todayIn();
       if (input.date < today || input.date > addDays(today, windowDays)) {
-        throw new HttpError(400, `Solo se puede reservar dentro de los próximos ${windowDays} días.`);
+        throw new HttpError(
+          400,
+          bi(`Solo se puede reservar dentro de los próximos ${windowDays} días.`, `You can only book within the next ${windowDays} days.`),
+        );
       }
       if (input.date === today && slot.time <= nowTimeIn()) {
         throw new HttpError(400, 'Esa clase ya empezó. Elige otra fecha.');
@@ -122,7 +134,7 @@ router.post('/reservations', async (req, res, next) => {
 
       const {
         rows: [flavor],
-      } = await db.query('SELECT id, name FROM flavors WHERE id = $1 AND active', [input.flavorId]);
+      } = await db.query('SELECT id, name, name_en AS "nameEn" FROM flavors WHERE id = $1 AND active', [input.flavorId]);
       if (!flavor) throw new HttpError(400, 'Ese sabor ya no está disponible.');
 
       const {
@@ -149,7 +161,10 @@ router.post('/reservations', async (req, res, next) => {
       if (pending >= MAX_PENDING_PER_PHONE) {
         throw new HttpError(
           409,
-          `Ya tienes ${pending} reservas esperando pago. Manda tu comprobante de Zelle por WhatsApp y con gusto te apartamos más.`,
+          bi(
+            `Ya tienes ${pending} reservas esperando pago. Paga las que tienes y toca «Ya pagué» para apartar más.`,
+            `You already have ${pending} bookings waiting for payment. Pay for those and tap "I've paid" to book more.`,
+          ),
         );
       }
 
@@ -158,11 +173,11 @@ router.post('/reservations', async (req, res, next) => {
         const code = makeReservationCode();
         const { rows } = await db.query(
           `INSERT INTO reservations
-             (code, slot_id, class_date, full_name, phone, email, tea, flavor_id, accepted_policies_at)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now())
+             (code, slot_id, class_date, full_name, phone, email, tea, flavor_id, lang, accepted_policies_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now())
            ON CONFLICT (code) DO NOTHING
            RETURNING id, code, status`,
-          [code, slot.id, input.date, input.fullName, input.phone, input.email ?? null, input.tea, flavor.id],
+          [code, slot.id, input.date, input.fullName, input.phone, input.email ?? null, input.tea, flavor.id, input.lang ?? 'es'],
         );
         if (rows.length) {
           return {
@@ -171,8 +186,12 @@ router.post('/reservations', async (req, res, next) => {
             phone: input.phone,
             date: input.date,
             time: slot.time,
+            duration: slot.duration,
             discipline: slot.discipline,
+            slug: slot.slug,
+            flavorId: flavor.id,
             flavor: flavor.name,
+            flavorEn: flavor.nameEn,
             tea: input.tea,
             spotsLeft: slot.capacity - taken - 1,
           };
@@ -220,7 +239,8 @@ const IMAGE_SIGNATURES = {
 };
 const MAX_PROOF_BYTES = 1.5 * 1024 * 1024;
 
-// Estado de un pase, para "Mi pase". Pide el teléfono para que nadie pueda ver reservas ajenas.
+// Pase completo y su estado, para "Mi pase" o para recuperarlo en otro teléfono.
+// Pide el código y el teléfono de la reserva para que nadie pueda ver reservas ajenas.
 router.get('/reservations/:code', async (req, res, next) => {
   try {
     const code = reservationCode.parse(req.params.code);
@@ -229,20 +249,30 @@ router.get('/reservations/:code', async (req, res, next) => {
       rows: [reservation],
     } = await query(
       `SELECT r.code, r.status, to_char(r.class_date, 'YYYY-MM-DD') AS date,
-              to_char(s.start_time, 'HH24:MI') AS time, d.name AS discipline,
+              to_char(s.start_time, 'HH24:MI') AS time, s.duration_min AS duration,
+              d.name AS discipline, d.slug,
+              r.full_name AS "fullName", r.phone, r.tea,
+              f.id AS "flavorId", f.name AS flavor, f.name_en AS "flavorEn",
               r.paid_reported_at AS "paidReportedAt", r.paid_confirmed_at AS "paidConfirmedAt",
               r.cancel_reason AS "cancelReason",
               (p.reservation_id IS NOT NULL) AS "hasProof"
          FROM reservations r
          JOIN class_slots s ON s.id = r.slot_id
          JOIN disciplines d ON d.slug = s.discipline_slug
+         JOIN flavors f ON f.id = r.flavor_id
          LEFT JOIN payment_proofs p ON p.reservation_id = r.id
         WHERE r.code = $1 AND r.phone = $2`,
       [code, phone],
     );
     if (!reservation) throw new HttpError(404, 'No encontramos esa reserva.');
+    const settings = await loadSettings();
     res.set('Cache-Control', 'no-store');
-    res.json(reservation);
+    res.json({
+      ...reservation,
+      priceUsd: settings.studio?.priceUsd ?? 20,
+      zelle: settings.studio?.zelle ?? null,
+      whatsapp: settings.studio?.whatsapp ?? null,
+    });
   } catch (error) {
     next(error);
   }

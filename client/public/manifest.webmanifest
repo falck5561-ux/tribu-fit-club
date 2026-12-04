@@ -1,8 +1,8 @@
 {
   "name": "Tribu Fit Club",
   "short_name": "Tribu",
-  "description": "Reserva tu clase de cycling, jump, pilates, barre o boxing.",
-  "lang": "es",
+  "description": "Book your cycling, jump, pilates, barre or boxing class.",
+  "lang": "en",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#221e1a",

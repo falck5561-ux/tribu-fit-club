@@ -2,6 +2,7 @@ import { motion } from 'framer-motion';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, isDemo } from '../lib/api.js';
 import { addDaysISO, todayISO } from '../lib/dates.js';
+import { t } from '../lib/i18n.js';
 import ClassesTab from './admin/ClassesTab.jsx';
 import PaymentsTab from './admin/PaymentsTab.jsx';
 import ReservationsTab from './admin/ReservationsTab.jsx';
@@ -10,7 +11,7 @@ import StatsTab from './admin/StatsTab.jsx';
 import TeamTab from './admin/TeamTab.jsx';
 import { RefreshIcon } from './Icons.jsx';
 import { Wordmark } from './Logo.jsx';
-import { ThemeToggle } from './Navbar.jsx';
+import { LangToggle, ThemeToggle } from './Navbar.jsx';
 
 const SESSION_KEY = 'tribu-panel-sesion';
 // Si nadie usa el panel en 30 minutos se cierra solo (por si el teléfono queda prestado o desbloqueado)
@@ -89,16 +90,19 @@ function LoginForm({ onSession }) {
   const isSetup = mode === 'setup';
   return (
     <form className="admin-login" onSubmit={submit}>
-      <h1>{isSetup ? 'Crea la cuenta de administradora' : 'Entra al panel'}</h1>
+      <h1>{isSetup ? t('Crea la cuenta de administradora', 'Create the admin account') : t('Entra al panel', 'Sign in to the panel')}</h1>
       <p className="muted">
         {isSetup
-          ? 'Es la primera vez que se abre el panel. Usa la clave de instalación (ADMIN_TOKEN del servidor) una sola vez para crear tu cuenta.'
-          : 'Cada persona del equipo entra con su propio correo o usuario.'}
+          ? t(
+              'Es la primera vez que se abre el panel. Usa la clave de instalación (ADMIN_TOKEN del servidor) una sola vez para crear tu cuenta.',
+              "This is the first time the panel is opened. Use the setup key (the server's ADMIN_TOKEN) once to create your account.",
+            )
+          : t('Cada persona del equipo entra con su propio correo o usuario.', 'Everyone on the team signs in with their own email or username.')}
       </p>
       {isSetup && (
         <>
           <div className="field">
-            <label htmlFor="panel-clave-instalacion">Clave de instalación</label>
+            <label htmlFor="panel-clave-instalacion">{t('Clave de instalación', 'Setup key')}</label>
             <input
               id="panel-clave-instalacion"
               type="password"
@@ -108,13 +112,13 @@ function LoginForm({ onSession }) {
             />
           </div>
           <div className="field">
-            <label htmlFor="panel-nombre">Tu nombre</label>
+            <label htmlFor="panel-nombre">{t('Tu nombre', 'Your name')}</label>
             <input id="panel-nombre" autoComplete="name" value={form.name} onChange={(event) => update({ name: event.target.value })} />
           </div>
         </>
       )}
       <div className="field">
-        <label htmlFor="panel-usuario">Correo o usuario</label>
+        <label htmlFor="panel-usuario">{t('Correo o usuario', 'Email or username')}</label>
         <input
           id="panel-usuario"
           inputMode="email"
@@ -126,7 +130,7 @@ function LoginForm({ onSession }) {
         />
       </div>
       <div className="field">
-        <label htmlFor="panel-contrasena">Contraseña</label>
+        <label htmlFor="panel-contrasena">{t('Contraseña', 'Password')}</label>
         <input
           id="panel-contrasena"
           type="password"
@@ -136,19 +140,19 @@ function LoginForm({ onSession }) {
         />
       </div>
       <button type="submit" className="button button-primary" disabled={sending || !form.username || !form.password}>
-        {sending ? 'Entrando…' : isSetup ? 'Crear cuenta y entrar' : 'Entrar'}
+        {sending ? t('Entrando…', 'Signing in…') : isSetup ? t('Crear cuenta y entrar', 'Create account and sign in') : t('Entrar', 'Sign in')}
       </button>
       {isDemo() && !isSetup && (
         <div className="demo-entry">
           <p className="sample-note">
-            <span>Vista previa: entra con una cuenta de ejemplo para ver cómo funciona.</span>
+            <span>{t('Vista previa: entra con una cuenta de ejemplo para ver cómo funciona.', 'Preview: sign in with a sample account to see how it works.')}</span>
           </p>
           <div className="demo-entry-buttons">
             <button type="button" className="button button-ghost button-small" disabled={sending} onClick={() => quickEntry('admin')}>
-              Ver como administradora
+              {t('Ver como administradora', 'View as admin')}
             </button>
             <button type="button" className="button button-ghost button-small" disabled={sending} onClick={() => quickEntry('karina')}>
-              Ver como coach
+              {t('Ver como coach', 'View as coach')}
             </button>
           </div>
         </div>
@@ -160,7 +164,9 @@ function LoginForm({ onSession }) {
       )}
       {!isDemo() && (
         <button type="button" className="text-button" onClick={() => setMode(isSetup ? 'login' : 'setup')}>
-          {isSetup ? 'Ya tengo cuenta' : '¿Olvidaste tu contraseña de administradora? Usa la clave de instalación'}
+          {isSetup
+            ? t('Ya tengo cuenta', 'I already have an account')
+            : t('¿Olvidaste tu contraseña de administradora? Usa la clave de instalación', 'Forgot the admin password? Use the setup key')}
         </button>
       )}
     </form>
@@ -169,17 +175,17 @@ function LoginForm({ onSession }) {
 
 /* ---------- Panel ---------- */
 
-const ADMIN_TABS = [
-  { id: 'clases', label: 'Clases' },
-  { id: 'pagos', label: 'Pagos' },
-  { id: 'reservas', label: 'Reservas' },
-  { id: 'horarios', label: 'Horarios' },
-  { id: 'estadisticas', label: 'Estadísticas' },
-  { id: 'equipo', label: 'Equipo' },
+const adminTabs = () => [
+  { id: 'clases', label: t('Clases', 'Classes') },
+  { id: 'pagos', label: t('Pagos', 'Payments') },
+  { id: 'reservas', label: t('Reservas', 'Bookings') },
+  { id: 'horarios', label: t('Horarios', 'Schedule') },
+  { id: 'estadisticas', label: t('Estadísticas', 'Stats') },
+  { id: 'equipo', label: t('Equipo', 'Team') },
 ];
-const COACH_TABS = [{ id: 'clases', label: 'Mis clases' }];
+const coachTabs = () => [{ id: 'clases', label: t('Mis clases', 'My classes') }];
 
-export default function AdminPage({ theme, onToggleTheme, onExit, config, onConfigChange }) {
+export default function AdminPage({ theme, onToggleTheme, lang, onChangeLang, onExit, config, onConfigChange }) {
   const [session, setSession] = useState(readSession);
   const [tab, setTab] = useState('clases');
   const [rows, setRows] = useState(null);
@@ -189,7 +195,7 @@ export default function AdminPage({ theme, onToggleTheme, onExit, config, onConf
   const token = session?.token;
   const staff = session?.staff;
   const isAdmin = staff?.role === 'admin';
-  const tabs = isAdmin ? ADMIN_TABS : COACH_TABS;
+  const tabs = isAdmin ? adminTabs() : coachTabs();
   const windowDays = config?.bookingWindowDays ?? 21;
 
   const signOut = useCallback(
@@ -237,7 +243,7 @@ export default function AdminPage({ theme, onToggleTheme, onExit, config, onConf
     events.forEach((name) => window.addEventListener(name, touch, { passive: true }));
     const timer = setInterval(() => {
       if (Date.now() - lastActivity >= IDLE_LIMIT_MS) {
-        signOut('Cerramos el panel porque no se usó en 30 minutos. Vuelve a entrar.');
+        signOut(t('Cerramos el panel porque no se usó en 30 minutos. Vuelve a entrar.', 'We closed the panel because it was idle for 30 minutes. Please sign in again.'));
       }
     }, 30 * 1000);
     return () => {
@@ -270,20 +276,21 @@ export default function AdminPage({ theme, onToggleTheme, onExit, config, onConf
   return (
     <div className="admin">
       <header className="admin-head">
-        <button type="button" className="nav-brand admin-back" onClick={onExit} aria-label="Volver a la página de Tribu">
+        <button type="button" className="nav-brand admin-back" onClick={onExit} aria-label={t('Volver a la página de Tribu', 'Back to the Tribu website')}>
           <Wordmark />
         </button>
         <div className="admin-head-actions">
           {staff && (
             <span className="admin-who">
               {staff.name}
-              <small>{isAdmin ? 'Administradora' : 'Coach'}</small>
+              <small>{isAdmin ? t('Administradora', 'Admin') : 'Coach'}</small>
             </span>
           )}
+          <LangToggle lang={lang} onChange={onChangeLang} className="admin-lang" />
           <ThemeToggle theme={theme} onToggle={onToggleTheme} />
           {token && (
             <button type="button" className="button button-ghost button-small" onClick={() => signOut()}>
-              Salir
+              {t('Salir', 'Sign out')}
             </button>
           )}
         </div>
@@ -308,14 +315,21 @@ export default function AdminPage({ theme, onToggleTheme, onExit, config, onConf
         ) : (
           <>
             <div className="admin-title-row">
-              <h1>{isAdmin ? 'Panel de Tribu' : `Hola, ${staff.name}`}</h1>
-              <button type="button" className="icon-button" onClick={load} aria-label="Actualizar" title="Actualizar" disabled={loading}>
+              <h1>{isAdmin ? t('Panel de Tribu', 'Tribu panel') : t(`Hola, ${staff.name}`, `Hi, ${staff.name}`)}</h1>
+              <button
+                type="button"
+                className="icon-button"
+                onClick={load}
+                aria-label={t('Actualizar', 'Refresh')}
+                title={t('Actualizar', 'Refresh')}
+                disabled={loading}
+              >
                 <RefreshIcon size={20} className={loading ? 'spin' : ''} />
               </button>
             </div>
 
             {tabs.length > 1 && (
-              <nav className="admin-tabs" aria-label="Secciones del panel">
+              <nav className="admin-tabs" aria-label={t('Secciones del panel', 'Panel sections')}>
                 {tabs.map((item) => (
                   <button
                     key={item.id}
@@ -339,7 +353,10 @@ export default function AdminPage({ theme, onToggleTheme, onExit, config, onConf
 
             {isDemo() && (
               <p className="sample-note">
-                Vista previa: el historial es de ejemplo y todo se guarda solo en este navegador.
+                {t(
+                  'Vista previa: el historial es de ejemplo y todo se guarda solo en este navegador.',
+                  'Preview: the history is sample data and everything is saved only in this browser.',
+                )}
               </p>
             )}
             {error && (
@@ -347,7 +364,7 @@ export default function AdminPage({ theme, onToggleTheme, onExit, config, onConf
                 {error}
               </p>
             )}
-            {!rows && loading && <p className="muted">Cargando…</p>}
+            {!rows && loading && <p className="muted">{t('Cargando…', 'Loading…')}</p>}
 
             {rows && tab === 'clases' && <ClassesTab {...shared} />}
             {rows && isAdmin && tab === 'pagos' && <PaymentsTab {...shared} />}

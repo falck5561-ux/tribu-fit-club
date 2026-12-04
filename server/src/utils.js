@@ -1,9 +1,11 @@
 import { randomInt } from 'node:crypto';
 
+/** Error con código HTTP. message puede ser texto en español o { es, en } (ver i18n.js). */
 export class HttpError extends Error {
   constructor(status, message) {
-    super(message);
+    super(typeof message === 'object' ? message.es : message);
     this.status = status;
+    this.messages = typeof message === 'object' ? message : null;
   }
 }
 

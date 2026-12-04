@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { asset } from '../lib/assets.js';
+import { t } from '../lib/i18n.js';
 import { CheckIcon, CopyIcon } from './Icons.jsx';
 
 /** Paso Pago: código QR de Zelle, a nombre de quién va y el número con botón para copiar */
@@ -19,29 +20,34 @@ export default function ZellePay({ zelle = {}, amount = 20, code, headingLevel =
   }
 
   return (
-    <section className={`zelle ${className}`} aria-label={`Paga $${amount} por Zelle`}>
-      <Heading className="zelle-title">Paga ${amount} por Zelle</Heading>
+    <section className={`zelle ${className}`} aria-label={t(`Paga $${amount} por Zelle`, `Pay $${amount} via Zelle`)}>
+      <Heading className="zelle-title">{t(`Paga $${amount} por Zelle`, `Pay $${amount} via Zelle`)}</Heading>
 
       {zelle.qr && (
         <figure className="zelle-qr">
-          <img src={asset(zelle.qr)} alt={`Código QR de Zelle para pagarle a ${name}`} width="184" height="184" />
-          <figcaption>Escanéalo con la app de tu banco, en Zelle</figcaption>
+          <img
+            src={asset(zelle.qr)}
+            alt={t(`Código QR de Zelle para pagarle a ${name}`, `Zelle QR code to pay ${name}`)}
+            width="184"
+            height="184"
+          />
+          <figcaption>{t('Escanéalo con la app de tu banco, en Zelle', "Scan it in Zelle, in your bank's app")}</figcaption>
         </figure>
       )}
 
       <dl className="zelle-data">
         <div>
-          <dt>A nombre de</dt>
+          <dt>{t('A nombre de', 'Send to')}</dt>
           <dd>{name}</dd>
         </div>
         {zelle.contact && (
           <div>
-            <dt>Número de Zelle</dt>
+            <dt>{t('Número de Zelle', 'Zelle number')}</dt>
             <dd className="zelle-number">
               <span>{zelle.contact}</span>
               <button type="button" className="zelle-copy" onClick={copyNumber}>
                 {copied ? <CheckIcon size={16} /> : <CopyIcon size={16} />}
-                <span aria-live="polite">{copied ? 'Copiado' : 'Copiar'}</span>
+                <span aria-live="polite">{copied ? t('Copiado', 'Copied') : t('Copiar', 'Copy')}</span>
               </button>
             </dd>
           </div>
@@ -50,15 +56,25 @@ export default function ZellePay({ zelle = {}, amount = 20, code, headingLevel =
 
       <p className="zelle-note">
         {code ? (
-          <>
-            En la nota del pago escribe tu código <strong>{code}</strong>. Así sabemos que es tuyo.
-          </>
+          t(
+            <>
+              En la nota del pago escribe tu código <strong>{code}</strong>. Así sabemos que es tuyo.
+            </>,
+            <>
+              Write your code <strong>{code}</strong> in the payment memo so we know it's yours.
+            </>,
+          )
         ) : (
-          <>En la nota del pago escribe el código de tu reserva. Así sabemos que es tuyo.</>
+          t(
+            'En la nota del pago escribe el código de tu reserva. Así sabemos que es tuyo.',
+            "Write your booking code in the payment memo so we know it's yours.",
+          )
         )}
       </p>
       {zelle.qr && zelle.contact && (
-        <p className="zelle-tip">¿Pagas desde este mismo celular? Copia el número y pégalo en Zelle.</p>
+        <p className="zelle-tip">
+          {t('¿Pagas desde este mismo celular? Copia el número y pégalo en Zelle.', 'Paying from this phone? Copy the number and paste it into Zelle.')}
+        </p>
       )}
     </section>
   );

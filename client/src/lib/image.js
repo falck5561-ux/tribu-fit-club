@@ -1,3 +1,5 @@
+import { t } from './i18n.js';
+
 // Achica la foto o captura antes de subirla: máximo 1400 px y JPEG, para que llegue rápido
 // aunque la señal sea mala (una captura de 4 MB queda en unos 200 KB).
 const MAX_SIDE = 1400;
@@ -13,7 +15,7 @@ function loadImage(file) {
     };
     image.onerror = () => {
       URL.revokeObjectURL(url);
-      reject(new Error('No pudimos abrir esa imagen. Prueba con una captura de pantalla.'));
+      reject(new Error(t('No pudimos abrir esa imagen. Prueba con una captura de pantalla.', "We couldn't open that image. Try a screenshot instead.")));
     };
     image.src = url;
   });
@@ -21,8 +23,8 @@ function loadImage(file) {
 
 /** Devuelve un data URL JPEG listo para enviar */
 export async function compressImage(file) {
-  if (!file || !file.type.startsWith('image/')) throw new Error('Elige una imagen: una captura o foto de tu pago.');
-  if (file.size > 25 * 1024 * 1024) throw new Error('Esa imagen es demasiado pesada. Prueba con una captura de pantalla.');
+  if (!file || !file.type.startsWith('image/')) throw new Error(t('Elige una imagen: una captura o foto de tu pago.', "Choose an image: a screenshot or photo of your payment."));
+  if (file.size > 25 * 1024 * 1024) throw new Error(t('Esa imagen es demasiado pesada. Prueba con una captura de pantalla.', "That image is too large. Try a screenshot instead."));
   const image = await loadImage(file);
   const scale = Math.min(1, MAX_SIDE / Math.max(image.naturalWidth, image.naturalHeight));
   const canvas = document.createElement('canvas');
@@ -36,5 +38,5 @@ export async function compressImage(file) {
     const dataUrl = canvas.toDataURL('image/jpeg', quality);
     if ((dataUrl.length * 3) / 4 <= MAX_BYTES) return dataUrl;
   }
-  throw new Error('No pudimos achicar la imagen. Prueba con una captura de pantalla.');
+  throw new Error(t('No pudimos achicar la imagen. Prueba con una captura de pantalla.', "We couldn't shrink that image. Try a screenshot instead."));
 }

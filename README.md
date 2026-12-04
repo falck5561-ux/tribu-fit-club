@@ -167,6 +167,31 @@ Un horario que ya tiene reservas próximas no se puede mover de día u hora (par
 y se crea el nuevo. Los horarios que se cambian o se quitan se guardan para que el historial y las estadísticas
 sigan correctos.
 
+## Español e inglés
+
+La página detecta el idioma del navegador: si está en español se ve en español; en cualquier otro idioma, en
+inglés. El botón **ES / EN** (arriba, en el menú del teléfono, abajo de la página y en el panel) lo cambia a mano y
+se recuerda en ese navegador. El panel, los PDF y los mensajes de error del servidor también cambian de idioma.
+
+Cada reserva guarda el idioma con el que se hizo, así los recordatorios de WhatsApp que se mandan desde el panel
+(«Recordarle», «Avisarle», el recordatorio de clase) salen en el idioma de la clienta, aunque el panel esté en otro.
+
+Los textos en inglés de las clases, los sabores y las políticas están en la base de datos (`summary_en`,
+`description_en`, `name_en` y el ajuste `policies_en`). Si uno está vacío, se usa el de español.
+
+## Mi pase y cómo recuperarlo
+
+- El pase se guarda en el navegador del teléfono. Si alguien reserva varias clases, se guardan todas.
+- El día de la clase dice «Hoy es tu clase»; mientras pasa, «Tu clase está en curso»; en cuanto termina (hora de
+  Denver), desaparece solo.
+- Si falta pagar, lo primero que se ve al abrir el pase es cómo pagar y el botón «Ya pagué». El botón «Mi pase»
+  lleva un punto rosa mientras falte el pago.
+- **Si cambió de navegador o se borró:** «Mi pase» siempre está arriba. Sin pases guardados, pide el código
+  (TRB-XXXXX) y el WhatsApp con el que reservó. Para que nadie pruebe códigos al azar, el servidor bloquea un rato
+  a quien falle 20 búsquedas en 15 minutos.
+- **Enlace del pase:** `https://<tu-página>/#pass/TRB-XXXXX`. Va en el mensaje de WhatsApp que la clienta manda al
+  reservar y en los recordatorios del panel; al abrirlo solo pide su WhatsApp.
+
 ## Actualizaciones de la base de datos
 
 `npm run db:setup` crea las tablas la primera vez y, en cada publicación, aplica lo que haya en `db/migrations`
@@ -204,7 +229,7 @@ Railway o Render debe seguir siendo `npm run db:setup`.
 | GET | `/api/config` | Datos del estudio, clases, horarios, sabores y políticas |
 | GET | `/api/availability?from=AAAA-MM-DD&to=AAAA-MM-DD` | Lugares ocupados por clase y fecha |
 | POST | `/api/reservations` | Crea una reserva (`pendiente` hasta que se pague) |
-| GET | `/api/reservations/:codigo?phone=` | Estado del pase (con el teléfono de quien reservó) |
+| GET | `/api/reservations/:codigo?phone=` | Pase completo y su estado (con el teléfono de quien reservó) |
 | POST | `/api/reservations/:codigo/payment-report` | «Ya pagué», con captura opcional → `reportada` |
 | GET | `/api/admin/setup-status` · POST `/api/admin/setup` | Primera cuenta de administradora (clave de instalación) |
 | POST | `/api/admin/login` · `/api/admin/logout` | Entrar y salir del panel |
@@ -221,6 +246,8 @@ Railway o Render debe seguir siendo `npm run db:setup`.
 | POST | `/api/admin/release-unpaid` | Liberar ahora los lugares sin pago |
 
 Las rutas `/api/admin/*` (menos setup y login) usan `Authorization: Bearer <sesión>`, la que da `/api/admin/login`.
+
+La página manda su idioma en el encabezado `X-Lang` (`es` o `en`) y el servidor contesta los errores en ese idioma.
 
 Las estadísticas y los PDF se calculan en el navegador con las reservas que ya trae el panel, así que no cargan el
 servidor.

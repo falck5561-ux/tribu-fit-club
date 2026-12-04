@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '../../lib/api.js';
+import { t } from '../../lib/i18n.js';
 
 const EMPTY = { name: '', username: '', password: '', role: 'coach', coachName: '' };
 
@@ -40,7 +41,12 @@ export default function TeamTab({ token, staff: me, config, onError }) {
     try {
       const person = await api.admin.staff.create(token, { ...form, coachName: form.coachName || undefined });
       setTeam((list) => [...(list || []), person]);
-      setMessage(`Listo: ${person.name} ya puede entrar con «${person.username}». Pásale su contraseña en persona o por WhatsApp.`);
+      setMessage(
+        t(
+          `Listo: ${person.name} ya puede entrar con «${person.username}». Pásale su contraseña en persona o por WhatsApp.`,
+          `Done: ${person.name} can now sign in as "${person.username}". Give them their password in person or on WhatsApp.`,
+        ),
+      );
       setForm(EMPTY);
     } catch (requestError) {
       onError(requestError);
@@ -60,10 +66,12 @@ export default function TeamTab({ token, staff: me, config, onError }) {
   }
 
   return (
-    <section className="team" aria-label="Equipo">
+    <section className="team" aria-label={t('Equipo', 'Team')}>
       <p className="muted admin-help">
-        Cada coach entra con su usuario y solo ve sus clases y su lista. Si alguien deja el estudio, desactívalo y pierde el acceso al
-        momento.
+        {t(
+          'Cada coach entra con su usuario y solo ve sus clases y su lista. Si alguien deja el estudio, desactívalo y pierde el acceso al momento.',
+          'Each coach signs in with their own username and only sees their classes and lists. If someone leaves the studio, turn off their access and it stops right away.',
+        )}
       </p>
       {message && (
         <p className="team-message" role="status">
@@ -77,8 +85,9 @@ export default function TeamTab({ token, staff: me, config, onError }) {
             <div className="team-person">
               <strong>{person.name}</strong>
               <span>
-                {person.username.includes('@') ? person.username : `@${person.username}`}, {person.role === 'admin' ? 'administradora' : `coach${person.coachName ? ` (${person.coachName})` : ''}`}
-                {!person.active && ', sin acceso'}
+                {person.username.includes('@') ? person.username : `@${person.username}`},{' '}
+                {person.role === 'admin' ? t('administradora', 'admin') : `coach${person.coachName ? ` (${person.coachName})` : ''}`}
+                {!person.active && t(', sin acceso', ', no access')}
               </span>
             </div>
             <div className="team-actions">
@@ -87,7 +96,11 @@ export default function TeamTab({ token, staff: me, config, onError }) {
                   className="team-reset"
                   onSubmit={(event) => {
                     event.preventDefault();
-                    change(person, { password: newPassword }, `Nueva contraseña guardada para ${person.name}.`).then(() => {
+                    change(
+                      person,
+                      { password: newPassword },
+                      t(`Nueva contraseña guardada para ${person.name}.`, `New password saved for ${person.name}.`),
+                    ).then(() => {
                       setResetFor(null);
                       setNewPassword('');
                     });
@@ -95,34 +108,40 @@ export default function TeamTab({ token, staff: me, config, onError }) {
                 >
                   <input
                     type="text"
-                    aria-label={`Nueva contraseña para ${person.name}`}
-                    placeholder="Nueva contraseña"
+                    aria-label={t(`Nueva contraseña para ${person.name}`, `New password for ${person.name}`)}
+                    placeholder={t('Nueva contraseña', 'New password')}
                     autoComplete="new-password"
                     minLength={8}
                     value={newPassword}
                     onChange={(event) => setNewPassword(event.target.value)}
                   />
                   <button type="submit" className="button button-primary button-small" disabled={newPassword.length < 8}>
-                    Guardar
+                    {t('Guardar', 'Save')}
                   </button>
                   <button type="button" className="button button-ghost button-small" onClick={() => setResetFor(null)}>
-                    Cancelar
+                    {t('Cancelar', 'Cancel')}
                   </button>
                 </form>
               ) : (
                 <>
                   <button type="button" className="button button-ghost button-small" onClick={() => setResetFor(person.id)}>
-                    Cambiar contraseña
+                    {t('Cambiar contraseña', 'Change password')}
                   </button>
                   {person.id !== me.id && (
                     <button
                       type="button"
                       className="button button-ghost button-small"
                       onClick={() =>
-                        change(person, { active: !person.active }, person.active ? `${person.name} ya no puede entrar.` : `${person.name} puede entrar de nuevo.`)
+                        change(
+                          person,
+                          { active: !person.active },
+                          person.active
+                            ? t(`${person.name} ya no puede entrar.`, `${person.name} can no longer sign in.`)
+                            : t(`${person.name} puede entrar de nuevo.`, `${person.name} can sign in again.`),
+                        )
                       }
                     >
-                      {person.active ? 'Quitar acceso' : 'Dar acceso'}
+                      {person.active ? t('Quitar acceso', 'Remove access') : t('Dar acceso', 'Give access')}
                     </button>
                   )}
                 </>
@@ -133,14 +152,14 @@ export default function TeamTab({ token, staff: me, config, onError }) {
       </ul>
 
       <form className="team-form" onSubmit={create}>
-        <h2 className="admin-h2">Agregar a alguien</h2>
+        <h2 className="admin-h2">{t('Agregar a alguien', 'Add someone')}</h2>
         <div className="team-grid">
           <div className="field">
-            <label htmlFor="equipo-nombre">Nombre</label>
+            <label htmlFor="equipo-nombre">{t('Nombre', 'Name')}</label>
             <input id="equipo-nombre" value={form.name} onChange={(event) => update({ name: event.target.value })} />
           </div>
           <div className="field">
-            <label htmlFor="equipo-usuario">Correo o usuario</label>
+            <label htmlFor="equipo-usuario">{t('Correo o usuario', 'Email or username')}</label>
             <input
               id="equipo-usuario"
               inputMode="email"
@@ -152,7 +171,7 @@ export default function TeamTab({ token, staff: me, config, onError }) {
             />
           </div>
           <div className="field">
-            <label htmlFor="equipo-contrasena">Contraseña (mínimo 8)</label>
+            <label htmlFor="equipo-contrasena">{t('Contraseña (mínimo 8)', 'Password (at least 8)')}</label>
             <input
               id="equipo-contrasena"
               type="text"
@@ -162,17 +181,17 @@ export default function TeamTab({ token, staff: me, config, onError }) {
             />
           </div>
           <div className="field">
-            <label htmlFor="equipo-rol">Rol</label>
+            <label htmlFor="equipo-rol">{t('Rol', 'Role')}</label>
             <select id="equipo-rol" value={form.role} onChange={(event) => update({ role: event.target.value })}>
-              <option value="coach">Coach: ve sus clases y pasa lista</option>
-              <option value="admin">Administradora: ve todo y confirma pagos</option>
+              <option value="coach">{t('Coach: ve sus clases y pasa lista', 'Coach: sees their classes and takes attendance')}</option>
+              <option value="admin">{t('Administradora: ve todo y confirma pagos', 'Admin: sees everything and confirms payments')}</option>
             </select>
           </div>
           {form.role === 'coach' && (
             <div className="field">
-              <label htmlFor="equipo-coach">Nombre en las clases</label>
+              <label htmlFor="equipo-coach">{t('Nombre en las clases', 'Name on the classes')}</label>
               <select id="equipo-coach" value={form.coachName} onChange={(event) => update({ coachName: event.target.value })}>
-                <option value="">Elige uno</option>
+                <option value="">{t('Elige uno', 'Choose one')}</option>
                 {coachNames.map((name) => (
                   <option key={name} value={name}>
                     {name}
@@ -187,7 +206,7 @@ export default function TeamTab({ token, staff: me, config, onError }) {
           className="button button-primary"
           disabled={saving || !form.name.trim() || form.username.length < 3 || form.password.length < 8 || (form.role === 'coach' && !form.coachName)}
         >
-          {saving ? 'Guardando…' : 'Agregar al equipo'}
+          {saving ? t('Guardando…', 'Saving…') : t('Agregar al equipo', 'Add to team')}
         </button>
       </form>
     </section>

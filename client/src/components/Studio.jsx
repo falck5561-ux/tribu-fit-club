@@ -1,6 +1,7 @@
 import { motion, useScroll, useTransform } from 'framer-motion';
 import { useMemo, useRef } from 'react';
 import { asset } from '../lib/assets.js';
+import { t } from '../lib/i18n.js';
 import { listNames } from '../lib/links.js';
 import { RevealTitle } from './Effects.jsx';
 
@@ -30,19 +31,24 @@ export default function Studio({ disciplines, photo = STUDIO_PHOTO }) {
         <div className="studio-photo" ref={photoRef}>
           <motion.img
             src={photo}
-            alt="Dos coaches de Tribu sonriendo frente al espejo del estudio, con los trampolines de jump detrás"
+            alt={t(
+              'Dos coaches de Tribu sonriendo frente al espejo del estudio, con los trampolines de jump detrás',
+              'Two Tribu coaches smiling in front of the studio mirror, with the jump trampolines behind them',
+            )}
             style={{ y: imageY }}
             loading="lazy"
             decoding="async"
           />
-          <span className="studio-photo-tag">Tus coaches te esperan</span>
+          <span className="studio-photo-tag">{t('Tus coaches te esperan', 'Your coaches are waiting')}</span>
         </div>
 
         <div className="studio-copy">
-          <RevealTitle id="estudio-titulo">Aquí entrenas en tribu</RevealTitle>
+          <RevealTitle id="estudio-titulo">{t('Aquí entrenas en tribu', 'Here you train as a tribe')}</RevealTitle>
           <p className="section-lead">
-            Coaches que te reciben con una sonrisa, música que te prende y un espacio lleno de energía. Nadie se queda atrás:
-            entrenamos en grupo, nos echamos porras y celebramos cada avance, por pequeño que sea.
+            {t(
+              'Coaches que te reciben con una sonrisa, música que te prende y un espacio lleno de energía. Nadie se queda atrás: entrenamos en grupo, nos echamos porras y celebramos cada avance, por pequeño que sea.',
+              'Coaches who greet you with a smile, music that fires you up and a space full of energy. Nobody gets left behind: we train together, cheer each other on and celebrate every win, no matter how small.',
+            )}
           </p>
 
           <ul className="coach-list">
@@ -59,7 +65,7 @@ export default function Studio({ disciplines, photo = STUDIO_PHOTO }) {
                 </span>
                 <span className="coach-info">
                   <strong>{coach.name}</strong>
-                  <span className="coach-chips" aria-label={`Da ${listNames(coach.classes.map((item) => item.name))}`}>
+                  <span className="coach-chips" aria-label={t(`Da ${listNames(coach.classes.map((item) => item.name))}`, `Teaches ${listNames(coach.classes.map((item) => item.name))}`)}>
                     {coach.classes.map((item) => (
                       <span key={item.slug} className={`coach-chip tone-${item.slug}`}>
                         {item.name}

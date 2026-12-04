@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { useState } from 'react';
+import { t } from '../lib/i18n.js';
 import { RevealTitle } from './Effects.jsx';
 
 export default function Policies({ policies }) {
@@ -9,8 +10,8 @@ export default function Policies({ policies }) {
     <section className="band" id="politicas" aria-labelledby="politicas-titulo">
       <div className="wrap policies">
         <div className="section-head">
-          <RevealTitle id="politicas-titulo">Antes de tu primera clase</RevealTitle>
-          <p className="section-lead">Todo lo que necesitas saber para llegar con confianza.</p>
+          <RevealTitle id="politicas-titulo">{t('Antes de tu primera clase', 'Before your first class')}</RevealTitle>
+          <p className="section-lead">{t('Todo lo que necesitas saber para llegar con confianza.', 'Everything you need to know to walk in with confidence.')}</p>
         </div>
 
         <ul className="accordion">

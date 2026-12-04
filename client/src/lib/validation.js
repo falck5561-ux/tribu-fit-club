@@ -1,3 +1,5 @@
+import { localized } from './i18n.js';
+
 // Las mismas reglas que server/src/validation.js: si cambias una, cambia la otra.
 // Aquí sirven para avisar antes de enviar; el servidor vuelve a revisar todo.
 
@@ -48,11 +50,18 @@ export function normalizePhone(value) {
   return null;
 }
 
-export const PHONE_COUNTRIES = [
-  { id: 'US', label: 'EE. UU. +1', placeholder: '(720) 555-0123', hint: 'Escribe los 10 dígitos, por ejemplo (720) 555-0123.' },
-  { id: 'MX', label: 'México +52', placeholder: '56 1234 5678', hint: 'Escribe los 10 dígitos de tu número de México.' },
-  { id: 'OTRO', label: 'Otro país', placeholder: '+34 612 345 678', hint: 'Escribe tu número con la lada de tu país, por ejemplo +34 612 345 678.' },
-];
+export const PHONE_COUNTRIES = localized(
+  [
+    { id: 'US', label: 'EE. UU. +1', placeholder: '(720) 555-0123', hint: 'Escribe los 10 dígitos, por ejemplo (720) 555-0123.' },
+    { id: 'MX', label: 'México +52', placeholder: '56 1234 5678', hint: 'Escribe los 10 dígitos de tu número de México.' },
+    { id: 'OTRO', label: 'Otro país', placeholder: '+34 612 345 678', hint: 'Escribe tu número con la lada de tu país, por ejemplo +34 612 345 678.' },
+  ],
+  [
+    { id: 'US', label: 'US +1', placeholder: '(720) 555-0123', hint: 'Enter all 10 digits, for example (720) 555-0123.' },
+    { id: 'MX', label: 'Mexico +52', placeholder: '56 1234 5678', hint: 'Enter the 10 digits of your Mexico number.' },
+    { id: 'OTRO', label: 'Other country', placeholder: '+34 612 345 678', hint: 'Enter your number with your country code, for example +34 612 345 678.' },
+  ],
+);
 
 /** Une el país elegido con lo que escribió la persona. Si escribió un "+", se respeta su lada. */
 export function phoneFromParts(country, value) {

@@ -1,5 +1,6 @@
 // Los dos PDF del panel: lista de asistencia de una clase y reporte de ventas.
-import { formatDateLong, formatTime } from './dates.js';
+import { formatDateLong, formatDateTime, formatTime } from './dates.js';
+import { localized, pick, t } from './i18n.js';
 import { PAGE, PdfDoc } from './pdf.js';
 import { shortDate } from './stats.js';
 
@@ -15,12 +16,15 @@ const LEFT = 48;
 const RIGHT = PAGE.width - 48;
 const BOTTOM = PAGE.height - 64;
 
-const STATUS_LABEL = { pagada: 'Pagado', reportada: 'Por revisar', pendiente: 'Sin pago', cancelada: 'Cancelada' };
+const STATUS_LABEL = localized(
+  { pagada: 'Pagado', reportada: 'Por revisar', pendiente: 'Sin pago', cancelada: 'Cancelada' },
+  { pagada: 'Paid', reportada: 'To review', pendiente: 'Unpaid', cancelada: 'Canceled' },
+);
 const capitalize = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 const money = (value) => `$${Math.round(value).toLocaleString('en-US')}`;
 
 function generatedAt() {
-  return new Intl.DateTimeFormat('es-MX', { dateStyle: 'long', timeStyle: 'short' }).format(new Date());
+  return formatDateTime(new Date(), { dateStyle: 'long', timeStyle: 'short' });
 }
 
 function header(doc, label) {
@@ -31,11 +35,15 @@ function header(doc, label) {
 }
 
 function footer(doc, address) {
-  const stamp = `Generado el ${generatedAt()}`;
+  const stamp = t(`Generado el ${generatedAt()}`, `Generated ${generatedAt()}`);
   doc.forEachPage((page, total) => {
     doc.line(LEFT, PAGE.height - 44, RIGHT, PAGE.height - 44, { color: LINE });
     doc.text(address ? `Tribu Fit Club, ${address}` : 'Tribu Fit Club', LEFT, PAGE.height - 30, { size: 8, color: SOFT });
-    doc.text(`${stamp}   |   Página ${page} de ${total}`, RIGHT, PAGE.height - 30, { size: 8, color: SOFT, align: 'right' });
+    doc.text(`${stamp}   |   ${t(`Página ${page} de ${total}`, `Page ${page} of ${total}`)}`, RIGHT, PAGE.height - 30, {
+      size: 8,
+      color: SOFT,
+      align: 'right',
+    });
   });
 }
 
@@ -59,28 +67,34 @@ export function attendancePdf(classInfo, rows, { address } = {}) {
   const people = rows.filter((row) => row.status !== 'cancelada').sort((a, b) => a.fullName.localeCompare(b.fullName, 'es'));
   const showPhone = people.some((row) => row.phone);
 
-  header(doc, 'Lista de asistencia');
+  const title = t('Lista de asistencia', 'Attendance list');
+  header(doc, title);
   doc.text(classInfo.discipline, LEFT, 124, { size: 26, bold: true, color: INK });
-  doc.text(`${capitalize(formatDateLong(classInfo.date))}, ${formatTime(classInfo.time)}`, LEFT, 146, { size: 12, color: INK });
+  doc.text(`${capitalize(formatDateLong(classInfo.date))}${t(', ', ' at ')}${formatTime(classInfo.time)}`, LEFT, 146, { size: 12, color: INK });
   if (classInfo.coach) doc.text(`Coach: ${classInfo.coach}`, LEFT, 164, { size: 10, color: SOFT });
-  doc.text(`${people.length} de ${classInfo.capacity} lugares`, RIGHT, 124, { size: 12, bold: true, color: INK, align: 'right' });
+  doc.text(t(`${people.length} de ${classInfo.capacity} lugares`, `${people.length} of ${classInfo.capacity} spots`), RIGHT, 124, {
+    size: 12,
+    bold: true,
+    color: INK,
+    align: 'right',
+  });
 
   const counts = { pagada: 0, reportada: 0, pendiente: 0 };
   for (const row of people) counts[row.status] = (counts[row.status] || 0) + 1;
   let chipX = LEFT;
-  chipX += chip(doc, chipX, 178, 'Pagadas', counts.pagada, GOOD) + 8;
-  chipX += chip(doc, chipX, 178, 'Por revisar', counts.reportada, '#b8801f') + 8;
-  chip(doc, chipX, 178, 'Sin pago', counts.pendiente, '#b4443a');
+  chipX += chip(doc, chipX, 178, t('Pagadas', 'Paid'), counts.pagada, GOOD) + 8;
+  chipX += chip(doc, chipX, 178, t('Por revisar', 'To review'), counts.reportada, '#b8801f') + 8;
+  chip(doc, chipX, 178, t('Sin pago', 'Unpaid'), counts.pendiente, '#b4443a');
 
   // Columnas
   const columns = [
     { key: 'n', title: '#', width: 24 },
-    { key: 'name', title: 'Nombre', width: showPhone ? 150 : 214 },
+    { key: 'name', title: t('Nombre', 'Name'), width: showPhone ? 150 : 214 },
     ...(showPhone ? [{ key: 'phone', title: 'WhatsApp', width: 100 }] : []),
-    { key: 'tea', title: 'Té', width: 52 },
-    { key: 'flavor', title: 'Batido', width: 98 },
-    { key: 'pay', title: 'Pago', width: 60 },
-    { key: 'in', title: 'Llegó', width: 32 },
+    { key: 'tea', title: t('Té', 'Tea'), width: 52 },
+    { key: 'flavor', title: t('Batido', 'Shake'), width: 98 },
+    { key: 'pay', title: t('Pago', 'Payment'), width: 60 },
+    { key: 'in', title: t('Llegó', 'Here'), width: 32 },
   ];
   const ROW = 24;
 
@@ -96,13 +110,17 @@ export function attendancePdf(classInfo, rows, { address } = {}) {
 
   let y = tableHeader(214);
   if (!people.length) {
-    doc.text('Todavía no hay reservas para esta clase.', LEFT + 8, y + 28, { size: 11, color: SOFT });
+    doc.text(t('Todavía no hay reservas para esta clase.', 'No bookings for this class yet.'), LEFT + 8, y + 28, { size: 11, color: SOFT });
   }
   people.forEach((row, index) => {
     if (y + ROW > BOTTOM) {
       doc.page();
-      header(doc, 'Lista de asistencia');
-      doc.text(`${classInfo.discipline}, ${formatDateLong(classInfo.date)} (continuación)`, LEFT, 112, { size: 12, bold: true, color: INK });
+      header(doc, title);
+      doc.text(`${classInfo.discipline}, ${formatDateLong(classInfo.date)} ${t('(continuación)', '(continued)')}`, LEFT, 112, {
+        size: 12,
+        bold: true,
+        color: INK,
+      });
       y = tableHeader(124);
     }
     if (index % 2 === 1) doc.rect(LEFT, y, RIGHT - LEFT, ROW, { fill: '#fbf8f3' });
@@ -110,8 +128,8 @@ export function attendancePdf(classInfo, rows, { address } = {}) {
       n: String(index + 1),
       name: row.fullName,
       phone: row.phone ? row.phone.replace(/^\+1(\d{3})(\d{3})(\d{4})$/, '($1) $2-$3') : '',
-      tea: row.tea === 'frio' ? 'Frío' : 'Caliente',
-      flavor: row.flavor,
+      tea: row.tea === 'frio' ? t('Frío', 'Iced') : t('Caliente', 'Hot'),
+      flavor: pick(row, 'flavor'),
       pay: STATUS_LABEL[row.status] ?? row.status,
     };
     let x = LEFT + 8;
@@ -192,19 +210,25 @@ function columnsChart(doc, weeks, top, height) {
 export function salesPdf(stats, range, { address } = {}) {
   const doc = new PdfDoc();
   const { totals } = stats;
-  header(doc, 'Reporte de ventas');
-  doc.text('Reporte de ventas', LEFT, 124, { size: 26, bold: true, color: INK });
-  doc.text(`Del ${formatDateLong(range.from)} al ${formatDateLong(range.to)}`, LEFT, 146, { size: 12, color: INK });
+  const title = t('Reporte de ventas', 'Sales report');
+  header(doc, title);
+  doc.text(title, LEFT, 124, { size: 26, bold: true, color: INK });
+  doc.text(
+    t(`Del ${formatDateLong(range.from)} al ${formatDateLong(range.to)}`, `From ${formatDateLong(range.from)} to ${formatDateLong(range.to)}`),
+    LEFT,
+    146,
+    { size: 12, color: INK },
+  );
 
   // Cuatro números grandes
   const cards = [
-    { label: 'Reservas', value: String(totals.reservations), note: `${totals.cancelled} canceladas` },
-    { label: 'Ingresos confirmados', value: money(totals.revenue), note: `${totals.paid} clases pagadas` },
-    { label: 'Por cobrar', value: money(totals.unpaidAmount), note: `${totals.unpaid} sin confirmar` },
+    { label: t('Reservas', 'Bookings'), value: String(totals.reservations), note: t(`${totals.cancelled} canceladas`, `${totals.cancelled} canceled`) },
+    { label: t('Ingresos confirmados', 'Confirmed revenue'), value: money(totals.revenue), note: t(`${totals.paid} clases pagadas`, `${totals.paid} paid classes`) },
+    { label: t('Por cobrar', 'To collect'), value: money(totals.unpaidAmount), note: t(`${totals.unpaid} sin confirmar`, `${totals.unpaid} unconfirmed`) },
     {
-      label: 'Asistencia',
-      value: totals.attendance === null ? 'Sin datos' : `${Math.round(totals.attendance * 100)}%`,
-      note: totals.attendance === null ? 'Pasa lista en el panel' : `${totals.noShows} no llegaron`,
+      label: t('Asistencia', 'Attendance'),
+      value: totals.attendance === null ? t('Sin datos', 'No data') : `${Math.round(totals.attendance * 100)}%`,
+      note: totals.attendance === null ? t('Pasa lista en el panel', 'Take attendance in the panel') : t(`${totals.noShows} no llegaron`, `${totals.noShows} no-shows`),
     },
   ];
   const gap = 10;
@@ -218,7 +242,7 @@ export function salesPdf(stats, range, { address } = {}) {
   });
 
   // Sugerencias
-  let y = sectionTitle(doc, 'Sugerencias para vender más', 268);
+  let y = sectionTitle(doc, t('Sugerencias para vender más', 'Ideas to sell more'), 268);
   for (const tip of stats.insights) {
     const lines = doc.wrap(tip, RIGHT - LEFT - 18, 10);
     doc.rect(LEFT + 1, y + 2.5, 5, 5, { fill: BAR, radius: 2.5 });
@@ -227,7 +251,7 @@ export function salesPdf(stats, range, { address } = {}) {
   }
 
   // Reservas por clase
-  y = sectionTitle(doc, 'Reservas por clase', y + 14, 'Cantidad de reservas en el periodo');
+  y = sectionTitle(doc, t('Reservas por clase', 'Bookings by class'), y + 14, t('Cantidad de reservas en el periodo', 'Number of bookings in the period'));
   y = hBars(doc, stats.byDiscipline, y + 2, {
     label: (item) => item.name,
     value: (item) => item.count,
@@ -238,10 +262,10 @@ export function salesPdf(stats, range, { address } = {}) {
   // Ocupación por horario
   if (y + 40 + stats.bySlot.length * 20 > BOTTOM) {
     doc.page();
-    header(doc, 'Reporte de ventas');
+    header(doc, title);
     y = 110;
   }
-  y = sectionTitle(doc, 'Qué tan llena va cada clase', y + 16, 'Promedio del cupo ocupado');
+  y = sectionTitle(doc, t('Qué tan llena va cada clase', 'How full each class is'), y + 16, t('Promedio del cupo ocupado', 'Average share of spots taken'));
   y = hBars(doc, stats.bySlot, y + 2, {
     label: (item) => capitalize(item.label),
     value: (item) => item.fill,
@@ -251,11 +275,11 @@ export function salesPdf(stats, range, { address } = {}) {
 
   // Página 2: tendencia, batidos, té y clientas
   doc.page();
-  header(doc, 'Reporte de ventas');
-  y = sectionTitle(doc, 'Reservas por semana', 112, 'Las barras claras son semanas incompletas');
+  header(doc, title);
+  y = sectionTitle(doc, t('Reservas por semana', 'Bookings per week'), 112, t('Las barras claras son semanas incompletas', 'Light bars are partial weeks'));
   y = columnsChart(doc, stats.byWeek, y + 4, 130);
 
-  y = sectionTitle(doc, 'Batidos más pedidos', y + 18, 'Porcentaje de las reservas');
+  y = sectionTitle(doc, t('Batidos más pedidos', 'Most ordered shakes'), y + 18, t('Porcentaje de las reservas', 'Share of bookings'));
   y = hBars(doc, stats.flavors.slice(0, 8), y + 2, {
     label: (item) => item.name,
     value: (item) => item.share,
@@ -265,22 +289,32 @@ export function salesPdf(stats, range, { address } = {}) {
   });
 
   // Té: una barra dividida
-  y = sectionTitle(doc, 'Té frío o caliente', y + 18);
+  y = sectionTitle(doc, t('Té frío o caliente', 'Iced or hot tea'), y + 18);
   const teaTotal = stats.tea.cold + stats.tea.hot || 1;
   const coldWidth = ((RIGHT - LEFT) * stats.tea.cold) / teaTotal;
   doc.rect(LEFT, y + 4, Math.max(coldWidth - 1, 0), 14, { fill: BAR, radius: 3 });
   doc.rect(LEFT + coldWidth + 1, y + 4, Math.max(RIGHT - LEFT - coldWidth - 1, 0), 14, { fill: '#d9c3a0', radius: 3 });
-  doc.text(`Frío ${Math.round((stats.tea.cold / teaTotal) * 100)}%`, LEFT, y + 32, { size: 9.5, bold: true, color: INK });
-  doc.text(`Caliente ${Math.round((stats.tea.hot / teaTotal) * 100)}%`, RIGHT, y + 32, { size: 9.5, bold: true, color: INK, align: 'right' });
+  doc.text(`${t('Frío', 'Iced')} ${Math.round((stats.tea.cold / teaTotal) * 100)}%`, LEFT, y + 32, { size: 9.5, bold: true, color: INK });
+  doc.text(`${t('Caliente', 'Hot')} ${Math.round((stats.tea.hot / teaTotal) * 100)}%`, RIGHT, y + 32, {
+    size: 9.5,
+    bold: true,
+    color: INK,
+    align: 'right',
+  });
   y += 42;
 
   // Clientas más constantes
   if (stats.topClients.length) {
-    y = sectionTitle(doc, 'Clientas más constantes', y + 16, 'Clases en el periodo');
+    y = sectionTitle(doc, t('Clientas más constantes', 'Top regulars'), y + 16, t('Clases en el periodo', 'Classes in the period'));
     stats.topClients.forEach((client, index) => {
       const rowY = y + 4 + index * 20;
       doc.text(`${index + 1}. ${client.name}`, LEFT, rowY + 12, { size: 10, color: INK });
-      doc.text(`${client.count} ${client.count === 1 ? 'clase' : 'clases'}`, RIGHT, rowY + 12, { size: 10, bold: true, color: INK, align: 'right' });
+      doc.text(client.count === 1 ? t('1 clase', '1 class') : t(`${client.count} clases`, `${client.count} classes`), RIGHT, rowY + 12, {
+        size: 10,
+        bold: true,
+        color: INK,
+        align: 'right',
+      });
       doc.line(LEFT, rowY + 18, RIGHT, rowY + 18, { color: '#efe9df', width: 0.5 });
     });
   }

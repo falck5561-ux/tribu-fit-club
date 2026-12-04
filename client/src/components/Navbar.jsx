@@ -1,21 +1,57 @@
 import { AnimatePresence, motion, useScroll, useSpring } from 'framer-motion';
 import { useEffect, useState } from 'react';
+import { localized, t } from '../lib/i18n.js';
 import { sectionLink } from '../lib/nav.js';
 import { CloseIcon, MenuIcon, MoonIcon, SunIcon, TicketIcon } from './Icons.jsx';
 import { TribuMark, Wordmark } from './Logo.jsx';
 
-export const NAV_LINKS = [
-  { id: 'clases', label: 'Clases' },
-  { id: 'bebidas', label: 'Bebidas' },
-  { id: 'horarios', label: 'Horarios' },
-  { id: 'estudio', label: 'El estudio' },
-  { id: 'tribu', label: 'La tribu' },
-  { id: 'como-reservar', label: 'Cómo reservar' },
-  { id: 'visitanos', label: 'Visítanos' },
-];
+export const NAV_LINKS = localized(
+  [
+    { id: 'clases', label: 'Clases' },
+    { id: 'bebidas', label: 'Bebidas' },
+    { id: 'horarios', label: 'Horarios' },
+    { id: 'estudio', label: 'El estudio' },
+    { id: 'tribu', label: 'La tribu' },
+    { id: 'como-reservar', label: 'Cómo reservar' },
+    { id: 'visitanos', label: 'Visítanos' },
+  ],
+  [
+    { id: 'clases', label: 'Classes' },
+    { id: 'bebidas', label: 'Drinks' },
+    { id: 'horarios', label: 'Schedule' },
+    { id: 'estudio', label: 'The studio' },
+    { id: 'tribu', label: 'The tribe' },
+    { id: 'como-reservar', label: 'How to book' },
+    { id: 'visitanos', label: 'Visit us' },
+  ],
+);
+
+/** ES | EN: cambia el idioma de toda la página */
+export function LangToggle({ lang, onChange, className = '' }) {
+  return (
+    <div className={`lang-toggle ${className}`} role="group" aria-label={t('Idioma', 'Language')}>
+      {[
+        ['es', 'ES', 'Español'],
+        ['en', 'EN', 'English'],
+      ].map(([value, short, name]) => (
+        <button
+          key={value}
+          type="button"
+          lang={value}
+          aria-pressed={lang === value}
+          aria-label={name}
+          title={name}
+          onClick={() => onChange(value)}
+        >
+          {short}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 export function ThemeToggle({ theme, onToggle }) {
-  const nextLabel = theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro';
+  const nextLabel = theme === 'dark' ? t('Cambiar a modo claro', 'Switch to light mode') : t('Cambiar a modo oscuro', 'Switch to dark mode');
   return (
     <button type="button" className="icon-button" onClick={onToggle} aria-label={nextLabel} title={nextLabel}>
       <AnimatePresence mode="wait" initial={false}>
@@ -34,7 +70,9 @@ export function ThemeToggle({ theme, onToggle }) {
   );
 }
 
-export default function Navbar({ theme, onToggleTheme, onBook, hasPass, onOpenPass }) {
+export default function Navbar({ theme, onToggleTheme, lang, onChangeLang, onBook, passes = [], onOpenPass }) {
+  const passDue = passes.some((pass) => pass.result.status === 'pendiente');
+  const passLabel = passes.length > 1 ? t('Mis pases', 'My passes') : t('Mi pase', 'My pass');
   const [scrolled, setScrolled] = useState(false);
   const [overHero, setOverHero] = useState(true);
   const [open, setOpen] = useState(false);
@@ -79,11 +117,11 @@ export default function Navbar({ theme, onToggleTheme, onBook, hasPass, onOpenPa
     <header className={classes}>
       <motion.div className="nav-progress" style={{ scaleX: progress }} aria-hidden="true" />
       <div className="nav-inner">
-        <a className="nav-brand" aria-label="Tribu Fit Club, ir al inicio" {...sectionLink('inicio', open ? close : undefined)}>
+        <a className="nav-brand" aria-label={t('Tribu Fit Club, ir al inicio', 'Tribu Fit Club, go to top')} {...sectionLink('inicio', open ? close : undefined)}>
           <Wordmark />
         </a>
 
-        <nav className="nav-links" aria-label="Secciones">
+        <nav className="nav-links" aria-label={t('Secciones', 'Sections')}>
           {NAV_LINKS.map((link) => (
             <a key={link.id} {...sectionLink(link.id)}>
               {link.label}
@@ -92,22 +130,27 @@ export default function Navbar({ theme, onToggleTheme, onBook, hasPass, onOpenPa
         </nav>
 
         <div className="nav-actions">
+          <LangToggle lang={lang} onChange={onChangeLang} className="nav-lang" />
           <ThemeToggle theme={theme} onToggle={onToggleTheme} />
-          {hasPass && (
-            <button type="button" className="button button-ghost nav-pass" onClick={onOpenPass}>
-              <TicketIcon size={18} />
-              Mi pase
-            </button>
-          )}
+          <button
+            type="button"
+            className="button button-ghost nav-pass"
+            onClick={onOpenPass}
+            aria-label={passDue ? t(`${passLabel}, falta pagar`, `${passLabel}, payment due`) : passLabel}
+          >
+            <TicketIcon size={18} />
+            <span className="nav-pass-label">{passLabel}</span>
+            {passDue && <span className="nav-pass-due" aria-hidden="true" />}
+          </button>
           <button type="button" className="button button-primary nav-book" onClick={() => onBook()}>
-            Reservar
+            {t('Reservar', 'Book')}
           </button>
           <button
             type="button"
             className="icon-button nav-menu"
             aria-expanded={open}
             aria-controls="menu-movil"
-            aria-label={open ? 'Cerrar menú' : 'Abrir menú'}
+            aria-label={open ? t('Cerrar menú', 'Close menu') : t('Abrir menú', 'Open menu')}
             onClick={() => setOpen((value) => !value)}
           >
             {open ? <CloseIcon /> : <MenuIcon />}
@@ -120,7 +163,7 @@ export default function Navbar({ theme, onToggleTheme, onBook, hasPass, onOpenPa
           <motion.nav
             id="menu-movil"
             className="menu-overlay"
-            aria-label="Menú"
+            aria-label={t('Menú', 'Menu')}
             initial={{ clipPath: 'circle(0% at 92% 4%)' }}
             animate={{ clipPath: 'circle(150% at 92% 4%)' }}
             exit={{ clipPath: 'circle(0% at 92% 4%)' }}
@@ -152,22 +195,21 @@ export default function Navbar({ theme, onToggleTheme, onBook, hasPass, onOpenPa
                   onBook();
                 }}
               >
-                Reservar mi clase
+                {t('Reservar mi clase', 'Book my class')}
               </button>
-              {hasPass && (
-                <button
-                  type="button"
-                  className="button button-glass button-wide"
-                  onClick={() => {
-                    close();
-                    onOpenPass();
-                  }}
-                >
-                  <TicketIcon size={18} />
-                  Ver mi pase
-                </button>
-              )}
-              <p>$20 por clase, con té y batido de proteína incluidos.</p>
+              <button
+                type="button"
+                className="button button-glass button-wide"
+                onClick={() => {
+                  close();
+                  onOpenPass();
+                }}
+              >
+                <TicketIcon size={18} />
+                {passes.length ? t('Ver mi pase', 'See my pass') : t('¿Ya reservaste? Busca tu pase', 'Already booked? Find your pass')}
+              </button>
+              <LangToggle lang={lang} onChange={onChangeLang} className="menu-lang" />
+              <p>{t('$20 por clase, con té y batido de proteína incluidos.', '$20 per class, tea and protein shake included.')}</p>
             </motion.div>
           </motion.nav>
         )}

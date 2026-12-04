@@ -18,6 +18,8 @@ CREATE TABLE disciplines (
   name         text NOT NULL,
   summary      text NOT NULL,
   description  text NOT NULL,
+  summary_en      text,   -- textos en inglés (si están vacíos, la página usa los de español)
+  description_en  text,
   coaches      text[] NOT NULL DEFAULT '{}',
   capacity     smallint NOT NULL CHECK (capacity > 0),   -- cupo por clase
   sort         smallint NOT NULL DEFAULT 0
@@ -43,6 +45,7 @@ CREATE UNIQUE INDEX class_slots_active_time
 CREATE TABLE flavors (
   id      serial PRIMARY KEY,
   name    text NOT NULL UNIQUE,
+  name_en text,           -- nombre en inglés
   color   text NOT NULL DEFAULT '#d8b67c',
   sort    smallint NOT NULL DEFAULT 0,
   active  boolean NOT NULL DEFAULT true
@@ -94,6 +97,7 @@ CREATE TABLE reservations (
   checked_in_at         timestamptz,                         -- llegó a la clase
   checked_in_by         integer REFERENCES staff (id) ON DELETE SET NULL,
   cancel_reason         text,                                -- 'sin_pago' si el lugar se liberó solo
+  lang                  text NOT NULL DEFAULT 'es' CHECK (lang IN ('es', 'en')),  -- idioma de la página al reservar
   created_at            timestamptz NOT NULL DEFAULT now(),
   updated_at            timestamptz NOT NULL DEFAULT now()
 );

@@ -1,12 +1,14 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { useMemo, useState } from 'react';
 import { api } from '../../lib/api.js';
-import { addDaysISO, formatDateLong, formatDateShort, formatTime, parseISO, todayISO } from '../../lib/dates.js';
+import { addDaysISO, formatDateShort, formatTime, parseISO, todayISO } from '../../lib/dates.js';
+import { pick, t } from '../../lib/i18n.js';
 import { listNames, whatsappLink } from '../../lib/links.js';
+import { buildClassReminder } from '../../lib/message.js';
 import { downloadPdf } from '../../lib/pdf.js';
 import { attendancePdf, pdfName } from '../../lib/reports.js';
 import { ChatIcon, CheckIcon, DownloadIcon } from '../Icons.jsx';
-import { StatusBadge, firstName, fold } from './shared.jsx';
+import { StatusBadge, flavorName, fold } from './shared.jsx';
 
 // Cuántos días hacia adelante se ven las clases aunque todavía no tengan reservas
 const CLASS_HORIZON_DAYS = 14;
@@ -69,16 +71,10 @@ function groupClasses(rows, config, staff) {
   });
 }
 
-function reminderText(row, group, address) {
+function reminderText(row, group, address, price) {
   const today = todayISO();
-  const when =
-    group.date === today ? 'hoy' : group.date === addDaysISO(today, 1) ? 'mañana' : `el ${formatDateLong(group.date)}`;
-  const parts = [
-    `¡Hola, ${firstName(row.fullName)}! Te recordamos tu clase de ${group.discipline} ${when} a las ${formatTime(group.time)} en Tribu Fit Club${address ? ` (${address})` : ''}.`,
-  ];
-  if (row.status === 'pendiente') parts.push('Recuerda mandar tu pago por Zelle para conservar tu lugar.');
-  parts.push('¡Te esperamos!');
-  return parts.join(' ');
+  const when = group.date === today ? 'today' : group.date === addDaysISO(today, 1) ? 'tomorrow' : null;
+  return buildClassReminder({ ...row, date: group.date, time: group.time, discipline: group.discipline }, { when, address, price });
 }
 
 const EMPTY_PERSON = { fullName: '', phone: '', tea: 'frio', flavorId: '', paid: true };
@@ -104,7 +100,11 @@ function AddPerson({ group, token, flavors, addRow, onError, onDone }) {
       });
       addRow(row);
       setForm(EMPTY_PERSON);
-      onDone(`${row.fullName} quedó en la lista${row.status === 'pagada' ? ' como pagada' : ''}.`);
+      onDone(
+        row.status === 'pagada'
+          ? t(`${row.fullName} quedó en la lista como pagada.`, `${row.fullName} was added to the list as paid.`)
+          : t(`${row.fullName} quedó en la lista.`, `${row.fullName} was added to the list.`),
+      );
     } catch (requestError) {
       onError(requestError);
     } finally {
@@ -116,7 +116,7 @@ function AddPerson({ group, token, flavors, addRow, onError, onDone }) {
     <form className="add-person" onSubmit={submit}>
       <div className="add-person-grid">
         <div className="field">
-          <label htmlFor={`${id}-nombre`}>Nombre</label>
+          <label htmlFor={`${id}-nombre`}>{t('Nombre', 'Name')}</label>
           <input
             id={`${id}-nombre`}
             autoComplete="off"
@@ -140,19 +140,19 @@ function AddPerson({ group, token, flavors, addRow, onError, onDone }) {
           />
         </div>
         <div className="field">
-          <label htmlFor={`${id}-te`}>Té</label>
+          <label htmlFor={`${id}-te`}>{t('Té', 'Tea')}</label>
           <select id={`${id}-te`} value={form.tea} onChange={(event) => update({ tea: event.target.value })}>
-            <option value="frio">Frío</option>
-            <option value="caliente">Caliente</option>
+            <option value="frio">{t('Frío', 'Iced')}</option>
+            <option value="caliente">{t('Caliente', 'Hot')}</option>
           </select>
         </div>
         <div className="field">
-          <label htmlFor={`${id}-sabor`}>Batido</label>
+          <label htmlFor={`${id}-sabor`}>{t('Batido', 'Shake')}</label>
           <select id={`${id}-sabor`} required value={form.flavorId} onChange={(event) => update({ flavorId: event.target.value })}>
-            <option value="">Elige un sabor</option>
+            <option value="">{t('Elige un sabor', 'Choose a flavor')}</option>
             {flavors.map((flavor) => (
               <option key={flavor.id} value={flavor.id}>
-                {flavor.name}
+                {pick(flavor, 'name')}
               </option>
             ))}
           </select>
@@ -160,10 +160,10 @@ function AddPerson({ group, token, flavors, addRow, onError, onDone }) {
       </div>
       <label className="add-person-paid">
         <input type="checkbox" checked={form.paid} onChange={(event) => update({ paid: event.target.checked })} />
-        Ya pagó
+        {t('Ya pagó', 'Already paid')}
       </label>
       <button type="submit" className="button button-primary button-small" disabled={saving || !form.fullName.trim() || !form.phone || !form.flavorId}>
-        {saving ? 'Agregando…' : 'Agregar a la clase'}
+        {saving ? t('Agregando…', 'Adding…') : t('Agregar a la clase', 'Add to class')}
       </button>
     </form>
   );
@@ -171,6 +171,7 @@ function AddPerson({ group, token, flavors, addRow, onError, onDone }) {
 
 function Roster({ group, token, staff, patchRow, addRow, onError, config }) {
   const address = config?.studio?.address;
+  const price = config?.studio?.priceUsd ?? 20;
   const isAdmin = staff.role === 'admin';
   const isUpcoming = group.date >= todayISO();
   const full = group.active.length >= group.capacity;
@@ -201,7 +202,9 @@ function Roster({ group, token, staff, patchRow, addRow, onError, config }) {
       group.active,
       { address },
     );
-    downloadPdf(doc, pdfName(`Lista ${group.discipline}`, group.date), { title: `Lista de asistencia ${group.discipline}` });
+    downloadPdf(doc, pdfName(t(`Lista ${group.discipline}`, `${group.discipline} list`), group.date), {
+      title: t(`Lista de asistencia ${group.discipline}`, `${group.discipline} attendance list`),
+    });
   }
 
   return (
@@ -216,19 +219,19 @@ function Roster({ group, token, staff, patchRow, addRow, onError, config }) {
           <input
             type="search"
             className="roster-search"
-            placeholder="Buscar nombre o código"
-            aria-label="Buscar en la lista"
+            placeholder={t('Buscar nombre o código', 'Search name or code')}
+            aria-label={t('Buscar en la lista', 'Search the list')}
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
         )}
         <button type="button" className="button button-ghost button-small" onClick={download} disabled={group.active.length === 0}>
           <DownloadIcon size={18} />
-          Lista en PDF
+          {t('Lista en PDF', 'List as PDF')}
         </button>
         {isAdmin && isUpcoming && !full && (
           <button type="button" className="button button-ghost button-small" aria-expanded={adding} onClick={() => setAdding(!adding)}>
-            {adding ? 'Cerrar' : 'Agregar persona'}
+            {adding ? t('Cerrar', 'Close') : t('Agregar persona', 'Add person')}
           </button>
         )}
       </div>
@@ -247,7 +250,9 @@ function Roster({ group, token, staff, patchRow, addRow, onError, config }) {
       )}
 
       {group.active.length === 0 ? (
-        <p className="muted">{isUpcoming ? 'Todavía no hay reservas para esta clase.' : 'Nadie reservó esta clase.'}</p>
+        <p className="muted">
+          {isUpcoming ? t('Todavía no hay reservas para esta clase.', 'No bookings for this class yet.') : t('Nadie reservó esta clase.', 'Nobody booked this class.')}
+        </p>
       ) : (
         <ul className="roster-list">
           {people.map((row) => (
@@ -255,18 +260,18 @@ function Roster({ group, token, staff, patchRow, addRow, onError, config }) {
               <span className="roster-person">
                 <strong>{row.fullName}</strong>
                 <span>
-                  Té {row.tea === 'frio' ? 'frío' : 'caliente'}, {row.flavor}
+                  {t(`Té ${row.tea === 'frio' ? 'frío' : 'caliente'}, ${flavorName(row)}`, `${row.tea === 'frio' ? 'Iced' : 'Hot'} tea, ${flavorName(row)}`)}
                 </span>
               </span>
               <StatusBadge status={row.status} />
               {isAdmin && isUpcoming && row.phone && (
                 <a
                   className="roster-remind"
-                  href={whatsappLink(row.phone, reminderText(row, group, address))}
+                  href={whatsappLink(row.phone, reminderText(row, group, address, price))}
                   target="_blank"
                   rel="noreferrer"
-                  aria-label={`Mandar recordatorio por WhatsApp a ${row.fullName}`}
-                  title="Mandar recordatorio por WhatsApp"
+                  aria-label={t(`Mandar recordatorio por WhatsApp a ${row.fullName}`, `Send a WhatsApp reminder to ${row.fullName}`)}
+                  title={t('Mandar recordatorio por WhatsApp', 'Send a WhatsApp reminder')}
                 >
                   <ChatIcon size={18} />
                 </a>
@@ -275,12 +280,12 @@ function Roster({ group, token, staff, patchRow, addRow, onError, config }) {
                 type="button"
                 className="roster-check"
                 aria-pressed={Boolean(row.checkedInAt)}
-                aria-label={`${row.fullName}: ${row.checkedInAt ? 'llegó' : 'marcar que llegó'}`}
+                aria-label={`${row.fullName}: ${row.checkedInAt ? t('llegó', 'arrived') : t('marcar que llegó', 'mark as arrived')}`}
                 disabled={busyId === row.id}
                 onClick={() => toggle(row)}
               >
                 <CheckIcon size={18} />
-                <span>Llegó</span>
+                <span>{t('Llegó', 'Here')}</span>
               </button>
             </li>
           ))}
@@ -303,11 +308,11 @@ export default function ClassesTab({ rows, token, patchRow, addRow, onError, con
   const [open, setOpen] = useState(() => upcoming[0]?.key ?? null);
 
   return (
-    <section aria-label="Clases">
-      <div className="admin-filters" role="group" aria-label="Qué clases ver">
+    <section aria-label={t('Clases', 'Classes')}>
+      <div className="admin-filters" role="group" aria-label={t('Qué clases ver', 'Which classes to show')}>
         {[
-          { id: 'proximas', label: 'Próximas' },
-          { id: 'anteriores', label: 'Anteriores' },
+          { id: 'proximas', label: t('Próximas', 'Upcoming') },
+          { id: 'anteriores', label: t('Anteriores', 'Past') },
         ].map((item) => (
           <button
             key={item.id}
@@ -326,9 +331,12 @@ export default function ClassesTab({ rows, token, patchRow, addRow, onError, con
         <p className="admin-empty">
           {view === 'proximas'
             ? staff.role === 'admin'
-              ? 'No hay reservas para las próximas clases. En cuanto alguien reserve, aparece aquí.'
-              : 'Todavía no hay reservas en tus próximas clases. Si no ves ninguna clase, pide a la administradora que revise tu nombre de coach.'
-            : 'No hay clases anteriores con reservas.'}
+              ? t('No hay reservas para las próximas clases. En cuanto alguien reserve, aparece aquí.', 'No bookings for upcoming classes. As soon as someone books, it shows up here.')
+              : t(
+                  'Todavía no hay reservas en tus próximas clases. Si no ves ninguna clase, pide a la administradora que revise tu nombre de coach.',
+                  "No bookings in your upcoming classes yet. If you don't see any class, ask the admin to check your coach name.",
+                )
+            : t('No hay clases anteriores con reservas.', 'No past classes with bookings.')}
         </p>
       )}
 
@@ -343,10 +351,12 @@ export default function ClassesTab({ rows, token, patchRow, addRow, onError, con
                 <span className="class-name">
                   <strong>{group.discipline}</strong>
                   <span>
-                    {group.date === today ? 'Hoy' : formatDateShort(group.date)}, {formatTime(group.time)}
+                    {group.date === today ? t('Hoy', 'Today') : formatDateShort(group.date)}
+                    {t(', ', ' at ')}
+                    {formatTime(group.time)}
                   </span>
                 </span>
-                <span className="class-meter" aria-label={`${group.active.length} de ${group.capacity} lugares`}>
+                <span className="class-meter" aria-label={t(`${group.active.length} de ${group.capacity} lugares`, `${group.active.length} of ${group.capacity} spots`)}>
                   <span className="class-meter-bar">
                     <span style={{ width: `${Math.min(100, (group.active.length / group.capacity) * 100)}%` }} />
                   </span>
@@ -355,8 +365,8 @@ export default function ClassesTab({ rows, token, patchRow, addRow, onError, con
                   </span>
                 </span>
                 <span className="class-sub">
-                  {group.paid} {group.paid === 1 ? 'pagada' : 'pagadas'}
-                  {group.arrived > 0 && `, ${group.arrived} ${group.arrived === 1 ? 'llegó' : 'llegaron'}`}
+                  {t(`${group.paid} ${group.paid === 1 ? 'pagada' : 'pagadas'}`, `${group.paid} paid`)}
+                  {group.arrived > 0 && t(`, ${group.arrived} ${group.arrived === 1 ? 'llegó' : 'llegaron'}`, `, ${group.arrived} here`)}
                 </span>
               </button>
               <AnimatePresence initial={false}>

@@ -1,26 +1,12 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../../lib/api.js';
-import { formatDateLong, formatTime, todayISO } from '../../lib/dates.js';
+import { todayISO } from '../../lib/dates.js';
+import { t } from '../../lib/i18n.js';
 import { whatsappLink } from '../../lib/links.js';
+import { buildPaymentConfirmed, buildPaymentReminder } from '../../lib/message.js';
 import { ChatIcon, CloseIcon, ImageIcon } from '../Icons.jsx';
-import { classLabel, firstName, money, timeAgo } from './shared.jsx';
-
-function confirmedMessage(row, price) {
-  return [
-    `¡Hola, ${firstName(row.fullName)}! Ya confirmamos tu pago de $${price}.`,
-    `Tu clase: ${row.discipline}, ${formatDateLong(row.date)} a las ${formatTime(row.time)}.`,
-    `Tu código es ${row.code}. ¡Nos vemos en clase!`,
-  ].join('\n');
-}
-
-function reminderMessage(row, price, zelle) {
-  return [
-    `¡Hola, ${firstName(row.fullName)}! Te apartamos tu lugar en ${row.discipline}, ${formatDateLong(row.date)} a las ${formatTime(row.time)}.`,
-    `Para confirmarlo, paga $${price} por Zelle${zelle?.contact ? ` al ${zelle.contact} (${zelle.name})` : ''} con tu código ${row.code} en la nota.`,
-    '¡Te esperamos!',
-  ].join('\n');
-}
+import { classLabel, money, timeAgo } from './shared.jsx';
 
 function ProofViewer({ token, row, onClose, onError }) {
   const [url, setUrl] = useState(null);
@@ -46,13 +32,26 @@ function ProofViewer({ token, row, onClose, onError }) {
   }, [token, row.id, onClose, onError]);
 
   return (
-    <motion.div className="proof-viewer" role="dialog" aria-modal="true" aria-label={`Captura de pago de ${row.fullName}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
+    <motion.div
+      className="proof-viewer"
+      role="dialog"
+      aria-modal="true"
+      aria-label={t(`Captura de pago de ${row.fullName}`, `Payment screenshot from ${row.fullName}`)}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      onClick={onClose}
+    >
       <motion.figure initial={{ scale: 0.96 }} animate={{ scale: 1 }} onClick={(event) => event.stopPropagation()}>
-        {url ? <img src={url} alt={`Captura del pago de ${row.fullName}`} /> : <p className="muted">Abriendo captura…</p>}
+        {url ? (
+          <img src={url} alt={t(`Captura del pago de ${row.fullName}`, `Payment screenshot from ${row.fullName}`)} />
+        ) : (
+          <p className="muted">{t('Abriendo captura…', 'Opening screenshot…')}</p>
+        )}
         <figcaption>
           {row.fullName}, {row.code}
         </figcaption>
-        <button type="button" className="icon-button proof-close" onClick={onClose} aria-label="Cerrar captura">
+        <button type="button" className="icon-button proof-close" onClick={onClose} aria-label={t('Cerrar captura', 'Close screenshot')}>
           <CloseIcon size={20} />
         </button>
       </motion.figure>
@@ -63,9 +62,9 @@ function ProofViewer({ token, row, onClose, onError }) {
 /** "en 5 h", "en 40 min" o "en cualquier momento" */
 function releaseAt(createdAt, hours) {
   const minutes = Math.round((new Date(createdAt).getTime() + hours * 3600 * 1000 - Date.now()) / 60000);
-  if (minutes <= 1) return 'en cualquier momento';
-  if (minutes < 60) return `en ${minutes} min`;
-  return `en ${Math.round(minutes / 60)} h`;
+  if (minutes <= 1) return t('en cualquier momento', 'any minute now');
+  if (minutes < 60) return t(`en ${minutes} min`, `in ${minutes} min`);
+  return t(`en ${Math.round(minutes / 60)} h`, `in ${Math.round(minutes / 60)} h`);
 }
 
 export default function PaymentsTab({ rows, token, patchRow, onError, config }) {
@@ -100,24 +99,31 @@ export default function PaymentsTab({ rows, token, patchRow, onError, config }) 
   }
 
   return (
-    <section className="payments" aria-label="Pagos">
+    <section className="payments" aria-label={t('Pagos', 'Payments')}>
       <div className="pay-summary">
         <p>
-          <strong>{toReview.length}</strong> por revisar
+          <strong>{toReview.length}</strong> {t('por revisar', 'to review')}
         </p>
         <p>
-          <strong>{waiting.length}</strong> esperando pago
+          <strong>{waiting.length}</strong> {t('esperando pago', 'awaiting payment')}
         </p>
         <p>
-          <strong>{money((toReview.length + waiting.length) * price)}</strong> por cobrar
+          <strong>{money((toReview.length + waiting.length) * price)}</strong> {t('por cobrar', 'to collect')}
         </p>
       </div>
 
-      <h2 className="admin-h2">Por revisar</h2>
+      <h2 className="admin-h2">{t('Por revisar', 'To review')}</h2>
       <p className="muted admin-help">
-        Dijeron «Ya pagué». Busca en tu banco el Zelle de {money(price)} con el código en la nota y confírmalo.
+        {t(
+          `Dijeron «Ya pagué». Busca en tu banco el Zelle de ${money(price)} con el código en la nota y confírmalo.`,
+          `They tapped "I've paid". Look for the ${money(price)} Zelle with the code in the memo in your bank and confirm it.`,
+        )}
       </p>
-      {toReview.length === 0 && <p className="admin-empty">No hay pagos por revisar. Cuando alguien toque «Ya pagué», aparece aquí.</p>}
+      {toReview.length === 0 && (
+        <p className="admin-empty">
+          {t('No hay pagos por revisar. Cuando alguien toque «Ya pagué», aparece aquí.', 'No payments to review. When someone taps "I\'ve paid", it shows up here.')}
+        </p>
+      )}
       <ul className="pay-list">
         <AnimatePresence initial={false}>
           {toReview.map((row) => (
@@ -126,23 +132,23 @@ export default function PaymentsTab({ rows, token, patchRow, onError, config }) 
                 <strong>{row.fullName}</strong>
                 <span>{classLabel(row)}</span>
                 <span className="pay-meta">
-                  <code>{row.code}</code>, dijo que pagó {timeAgo(row.paidReportedAt)}
+                  <code>{row.code}</code>, {t('dijo que pagó', 'said they paid')} {timeAgo(row.paidReportedAt)}
                 </span>
               </div>
               <div className="pay-card-actions">
                 {row.hasProof ? (
                   <button type="button" className="button button-ghost button-small" onClick={() => setViewing(row)}>
                     <ImageIcon size={18} />
-                    Ver captura
+                    {t('Ver captura', 'See screenshot')}
                   </button>
                 ) : (
-                  <span className="pay-noproof">Sin captura</span>
+                  <span className="pay-noproof">{t('Sin captura', 'No screenshot')}</span>
                 )}
                 <button type="button" className="button button-ghost button-small" disabled={busyId === row.id} onClick={() => setStatus(row, 'pendiente')}>
-                  No ha llegado
+                  {t('No ha llegado', 'Not received')}
                 </button>
                 <button type="button" className="button button-primary button-small" disabled={busyId === row.id} onClick={() => setStatus(row, 'pagada')}>
-                  Confirmar pago
+                  {t('Confirmar pago', 'Confirm payment')}
                 </button>
               </div>
             </motion.li>
@@ -152,7 +158,7 @@ export default function PaymentsTab({ rows, token, patchRow, onError, config }) 
 
       {confirmed.length > 0 && (
         <>
-          <h2 className="admin-h2">Confirmados ahora</h2>
+          <h2 className="admin-h2">{t('Confirmados ahora', 'Just confirmed')}</h2>
           <ul className="pay-list">
             {confirmed.map((row) => (
               <li key={row.id} className="pay-card is-done">
@@ -162,9 +168,9 @@ export default function PaymentsTab({ rows, token, patchRow, onError, config }) 
                 </div>
                 <div className="pay-card-actions">
                   {row.phone && (
-                    <a className="button button-small button-whatsapp" href={whatsappLink(row.phone, confirmedMessage(row, price))} target="_blank" rel="noreferrer">
+                    <a className="button button-small button-whatsapp" href={whatsappLink(row.phone, buildPaymentConfirmed(row, price))} target="_blank" rel="noreferrer">
                       <ChatIcon size={18} />
-                      Avisarle por WhatsApp
+                      {t('Avisarle por WhatsApp', 'Tell them on WhatsApp')}
                     </a>
                   )}
                 </div>
@@ -174,14 +180,18 @@ export default function PaymentsTab({ rows, token, patchRow, onError, config }) 
         </>
       )}
 
-      <h2 className="admin-h2">Esperando pago</h2>
+      <h2 className="admin-h2">{t('Esperando pago', 'Awaiting payment')}</h2>
       <p className="muted admin-help">
-        Apartaron su lugar pero todavía no avisan que pagaron.
+        {t('Apartaron su lugar pero todavía no avisan que pagaron.', "They're holding a spot but haven't told us they paid yet.")}
         {releaseHours > 0
-          ? ` Si no pagan, su lugar se libera solo ${releaseHours} horas después de reservar (se cambia en Horarios).`
-          : ' Los lugares sin pago no se liberan solos; puedes activarlo en Horarios.'}
+          ? t(
+              ` Si no pagan, su lugar se libera solo ${releaseHours} horas después de reservar (se cambia en Horarios).`,
+              ` If they don't pay, the spot is released automatically ${releaseHours} hours after booking (change it in Schedule).`,
+            )
+          : t(' Los lugares sin pago no se liberan solos; puedes activarlo en Horarios.', " Unpaid spots aren't released automatically; you can turn that on in Schedule.")}
+        {t(' «Recordarle» le manda el enlace a su pase para que toque «Ya pagué».', ' "Remind" sends them the link to their pass so they can tap "I\'ve paid".')}
       </p>
-      {waiting.length === 0 && <p className="admin-empty">Nadie tiene pagos pendientes en las próximas clases.</p>}
+      {waiting.length === 0 && <p className="admin-empty">{t('Nadie tiene pagos pendientes en las próximas clases.', 'Nobody has pending payments for upcoming classes.')}</p>}
       <ul className="pay-list">
         {waiting.map((row) => (
           <li key={row.id} className="pay-card">
@@ -189,22 +199,23 @@ export default function PaymentsTab({ rows, token, patchRow, onError, config }) 
               <strong>{row.fullName}</strong>
               <span>{classLabel(row)}</span>
               <span className="pay-meta">
-                <code>{row.code}</code>, reservó {timeAgo(row.createdAt)}
-                {releaseHours > 0 && `, se libera ${releaseAt(row.updatedAt ?? row.createdAt, releaseHours)}`}
+                <code>{row.code}</code>, {t('reservó', 'booked')} {timeAgo(row.createdAt)}
+                {releaseHours > 0 && t(`, se libera ${releaseAt(row.updatedAt ?? row.createdAt, releaseHours)}`, `, released ${releaseAt(row.updatedAt ?? row.createdAt, releaseHours)}`)}
+                {row.lang === 'en' ? ', EN' : ''}
               </span>
             </div>
             <div className="pay-card-actions">
               {row.phone && (
-                <a className="button button-ghost button-small" href={whatsappLink(row.phone, reminderMessage(row, price, zelle))} target="_blank" rel="noreferrer">
+                <a className="button button-ghost button-small" href={whatsappLink(row.phone, buildPaymentReminder(row, price, zelle))} target="_blank" rel="noreferrer">
                   <ChatIcon size={18} />
-                  Recordarle
+                  {t('Recordarle', 'Remind')}
                 </a>
               )}
               <button type="button" className="button button-ghost button-small" disabled={busyId === row.id} onClick={() => setStatus(row, 'cancelada')}>
-                Cancelar
+                {t('Cancelar', 'Cancel')}
               </button>
               <button type="button" className="button button-primary button-small" disabled={busyId === row.id} onClick={() => setStatus(row, 'pagada')}>
-                Marcar pagada
+                {t('Marcar pagada', 'Mark paid')}
               </button>
             </div>
           </li>

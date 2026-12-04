@@ -1,5 +1,6 @@
 import { AnimatePresence, motion, useInView } from 'framer-motion';
 import { useRef, useState } from 'react';
+import { pick, t } from '../lib/i18n.js';
 import { RevealTitle } from './Effects.jsx';
 import { ColdIcon, HotIcon } from './Icons.jsx';
 import { TribuMark } from './Logo.jsx';
@@ -10,15 +11,15 @@ const SHAKE_WAVE_BACK = 'M-260 162Q-195 178 -130 162T0 162T130 162T260 162T390 1
 const TEA_GLASS = 'M8 262H112L104 418Q103 428 93 428H27Q17 428 16 418Z';
 const TEA_WAVE = 'M-120 312Q-90 304 -60 312T0 312T60 312T120 312T180 312T240 312V440H-120Z';
 
-const TEA_CHOICES = [
-  { value: 'frio', label: 'Frío', Icon: ColdIcon },
-  { value: 'caliente', label: 'Caliente', Icon: HotIcon },
+const teaChoices = () => [
+  { value: 'frio', label: t('Frío', 'Iced'), Icon: ColdIcon },
+  { value: 'caliente', label: t('Caliente', 'Hot'), Icon: HotIcon },
 ];
 
 /** Vaso de batido y té que cambian con lo que eliges */
 function DrinkScene({ color, tea, bounce }) {
   return (
-    <svg className="drink-scene" viewBox="0 0 360 440" role="img" aria-label="Tu batido de proteína y tu té">
+    <svg className="drink-scene" viewBox="0 0 360 440" role="img" aria-label={t('Tu batido de proteína y tu té', 'Your protein shake and your tea')}>
       <defs>
         <clipPath id="shake-clip">
           <path d={SHAKE_CUP} />
@@ -140,20 +141,22 @@ export default function Drinks({ flavors, onBook }) {
     <section className="band band-alt drinks" id="bebidas" aria-labelledby="bebidas-titulo">
       <div className="wrap drinks-grid">
         <div className="drinks-head">
-          <RevealTitle id="bebidas-titulo">Y al terminar, te consientes</RevealTitle>
+          <RevealTitle id="bebidas-titulo">{t('Y al terminar, te consientes', 'And afterwards, treat yourself')}</RevealTitle>
           <p className="section-lead">
-            Después de darlo todo, pasa a la estación de hidratación por tu té y tu batido de proteína. Ya vienen incluidos
-            en tu clase. Pruébalos aquí: toca un sabor y mira cómo queda.
+            {t(
+              'Después de darlo todo, pasa a la estación de hidratación por tu té y tu batido de proteína. Ya vienen incluidos en tu clase. Pruébalos aquí: toca un sabor y mira cómo queda.',
+              "After giving it your all, stop by the hydration station for your tea and protein shake. They're included with your class. Try them here: tap a flavor and see how it looks.",
+            )}
           </p>
         </div>
 
         <div className="drinks-controls">
           <div className="drink-picker">
             <p className="field-label" id="te-demo">
-              Tu té
+              {t('Tu té', 'Your tea')}
             </p>
             <div className="segmented" role="group" aria-labelledby="te-demo">
-              {TEA_CHOICES.map(({ value, label, Icon }) => (
+              {teaChoices().map(({ value, label, Icon }) => (
                 <button
                   key={value}
                   type="button"
@@ -171,7 +174,7 @@ export default function Drinks({ flavors, onBook }) {
             </div>
 
             <p className="field-label" id="sabor-demo">
-              Tu batido: {flavors.length} sabores
+              {t(`Tu batido: ${flavors.length} sabores`, `Your shake: ${flavors.length} flavors`)}
             </p>
             <div className="flavor-pills" role="group" aria-labelledby="sabor-demo">
               {flavors.map((item) => (
@@ -184,14 +187,14 @@ export default function Drinks({ flavors, onBook }) {
                   onClick={() => pickFlavor(item.id)}
                 >
                   <span className="swatch" aria-hidden="true" />
-                  {item.name}
+                  {pick(item, 'name')}
                 </button>
               ))}
             </div>
           </div>
 
           <button type="button" className="button button-primary button-large" onClick={() => onBook({ flavorId: flavor.id, tea })}>
-            Reservar con este batido
+            {t('Reservar con este batido', 'Book with this shake')}
           </button>
         </div>
 
@@ -212,10 +215,12 @@ export default function Drinks({ flavors, onBook }) {
                 exit={{ opacity: 0, y: -10 }}
                 transition={{ duration: 0.3 }}
               >
-                {flavor.name}
+                {pick(flavor, 'name')}
               </motion.p>
             </AnimatePresence>
-            <p className="drink-caption-sub">Batido de proteína con té {tea === 'frio' ? 'frío' : 'caliente'}</p>
+            <p className="drink-caption-sub">
+              {t(`Batido de proteína con té ${tea === 'frio' ? 'frío' : 'caliente'}`, `Protein shake with ${tea === 'frio' ? 'iced' : 'hot'} tea`)}
+            </p>
           </div>
         </div>
       </div>

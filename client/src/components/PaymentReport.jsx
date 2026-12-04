@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { useRef, useState } from 'react';
 import { api } from '../lib/api.js';
+import { t } from '../lib/i18n.js';
 import { compressImage } from '../lib/image.js';
 import { whatsappLink } from '../lib/links.js';
 import { CheckIcon, ImageIcon } from './Icons.jsx';
@@ -40,7 +41,7 @@ export default function PaymentReport({ code, phone, status, onStatus, releaseHo
       setProof(null);
     } catch (requestError) {
       // Si el lugar ya se había liberado, el pase lo muestra
-      if (requestError.status === 409 && /liberó/.test(requestError.message)) onStatus?.('liberada');
+      if (requestError.status === 409 && /liberó|released/.test(requestError.message)) onStatus?.('liberada');
       setError(requestError.message);
     } finally {
       setSending(false);
@@ -54,7 +55,14 @@ export default function PaymentReport({ code, phone, status, onStatus, releaseHo
           <CheckIcon size={20} />
         </span>
         <p>
-          <strong>Pago confirmado.</strong> Tu lugar es oficialmente tuyo. ¡Nos vemos en clase!
+          {t(
+            <>
+              <strong>Pago confirmado.</strong> Tu lugar es oficialmente tuyo. ¡Nos vemos en clase!
+            </>,
+            <>
+              <strong>Payment confirmed.</strong> The spot is officially yours. See you in class!
+            </>,
+          )}
         </p>
       </div>
     );
@@ -64,19 +72,31 @@ export default function PaymentReport({ code, phone, status, onStatus, releaseHo
     return (
       <div className="report report-off" role="status">
         <p>
-          <strong>{status === 'liberada' ? 'Tu lugar se liberó.' : 'Esta reserva está cancelada.'}</strong>{' '}
+          <strong>
+            {status === 'liberada'
+              ? t('Tu lugar se liberó.', 'Your spot was released.')
+              : t('Esta reserva está cancelada.', 'This booking is canceled.')}
+          </strong>{' '}
           {status === 'liberada'
-            ? 'No nos llegó el pago a tiempo. Si ya pagaste, escríbenos y te lo apartamos de nuevo.'
-            : 'Si fue un error, escríbenos y lo arreglamos.'}
+            ? t(
+                'No nos llegó el pago a tiempo. Si ya pagaste, escríbenos y te lo apartamos de nuevo.',
+                "We didn't get your payment in time. If you already paid, message us and we'll hold it again.",
+              )
+            : t('Si fue un error, escríbenos y lo arreglamos.', "If that's a mistake, message us and we'll fix it.")}
         </p>
         {whatsapp && (
           <a
             className="button button-ghost button-small"
-            href={whatsappLink(whatsapp, `¡Hola, Tribu! Mi reserva ${code} aparece como ${status === 'liberada' ? 'liberada' : 'cancelada'}.`)}
+            href={whatsappLink(
+              whatsapp,
+              status === 'liberada'
+                ? t(`¡Hola, Tribu! Mi reserva ${code} aparece como liberada.`, `Hi Tribu! My booking ${code} shows as released.`)
+                : t(`¡Hola, Tribu! Mi reserva ${code} aparece como cancelada.`, `Hi Tribu! My booking ${code} shows as canceled.`),
+            )}
             target="_blank"
             rel="noreferrer"
           >
-            Escribir por WhatsApp
+            {t('Escribir por WhatsApp', 'Message us on WhatsApp')}
           </a>
         )}
       </div>
@@ -86,21 +106,31 @@ export default function PaymentReport({ code, phone, status, onStatus, releaseHo
   const reported = status === 'reportada';
   return (
     <section className={`report ${reported ? 'is-reported' : ''}`} aria-labelledby="report-title">
-      <h3 id="report-title">{reported ? 'Recibimos tu aviso de pago' : '¿Ya pagaste?'}</h3>
+      <h3 id="report-title">
+        {reported ? t('Recibimos tu aviso de pago', 'We got your payment notice') : t('¿Ya pagaste?', 'Already paid?')}
+      </h3>
       <p className="report-text">
         {reported
-          ? 'En cuanto veamos tu Zelle en el banco, tu pase cambia a «Pagado». Si quieres, agrega la captura para revisarlo más rápido.'
-          : `Avísanos aquí. Si agregas la captura de tu Zelle, lo confirmamos más rápido.${
-              releaseHours > 0 ? ` Si en ${releaseHours} horas no nos avisas, tu lugar se libera para alguien más.` : ''
-            }`}
+          ? t(
+              'En cuanto veamos tu Zelle en el banco, tu pase cambia a «Pagado». Si quieres, agrega la captura para revisarlo más rápido.',
+              'As soon as we see your Zelle in the bank, your pass changes to "Paid". Add the screenshot if you want us to check it faster.',
+            )
+          : t(
+              `Toca «Ya pagué» para avisarnos. Si agregas la captura de tu Zelle, lo confirmamos más rápido.${
+                releaseHours > 0 ? ` Si en ${releaseHours} horas no nos avisas, tu lugar se libera para alguien más.` : ''
+              }`,
+              `Tap "I've paid" to let us know. If you add your Zelle screenshot, we confirm it faster.${
+                releaseHours > 0 ? ` If we don't hear from you within ${releaseHours} hours, your spot goes to someone else.` : ''
+              }`,
+            )}
       </p>
 
       <AnimatePresence>
         {proof && (
           <motion.figure className="report-proof" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
-            <img src={proof} alt="Tu captura de pago" />
+            <img src={proof} alt={t('Tu captura de pago', 'Your payment screenshot')} />
             <button type="button" className="text-button" onClick={() => setProof(null)}>
-              Quitar captura
+              {t('Quitar captura', 'Remove screenshot')}
             </button>
           </motion.figure>
         )}
@@ -110,11 +140,15 @@ export default function PaymentReport({ code, phone, status, onStatus, releaseHo
         <input ref={fileRef} type="file" accept="image/*" hidden onChange={pickFile} />
         <button type="button" className="button button-ghost" disabled={preparing || sending} onClick={() => fileRef.current?.click()}>
           <ImageIcon size={18} />
-          {preparing ? 'Preparando…' : proof ? 'Cambiar captura' : 'Agregar captura'}
+          {preparing
+            ? t('Preparando…', 'Preparing…')
+            : proof
+              ? t('Cambiar captura', 'Change screenshot')
+              : t('Agregar captura', 'Add screenshot')}
         </button>
         {(!reported || proof) && (
           <button type="button" className="button button-primary" disabled={sending || preparing} onClick={send}>
-            {sending ? 'Enviando…' : reported ? 'Enviar captura' : 'Ya pagué'}
+            {sending ? t('Enviando…', 'Sending…') : reported ? t('Enviar captura', 'Send screenshot') : t('Ya pagué', "I've paid")}
           </button>
         )}
       </div>

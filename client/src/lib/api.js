@@ -1,6 +1,7 @@
 import { demoHistory, demoUpcoming } from '../data/demo-history.js';
 import { DEMO_CONFIG, DEMO_SAMPLE_PEOPLE } from '../data/demo.js';
 import { addDaysISO, nowHHMM, parseISO, todayISO, upcomingDates } from './dates.js';
+import { getLang, t } from './i18n.js';
 import { cleanName, isEmail, normalizePhone } from './validation.js';
 
 const MAX_PENDING_PER_PHONE = 3;
@@ -16,7 +17,8 @@ export function isDemo() {
 }
 
 async function request(path, { method = 'GET', body, token } = {}) {
-  const headers = { Accept: 'application/json' };
+  // El servidor contesta los errores en el idioma de la página
+  const headers = { Accept: 'application/json', 'X-Lang': getLang() };
   if (body) headers['Content-Type'] = 'application/json';
   if (token) headers.Authorization = `Bearer ${token}`;
 
@@ -36,15 +38,15 @@ async function request(path, { method = 'GET', body, token } = {}) {
   } catch (fetchError) {
     throw new Error(
       fetchError.name === 'AbortError'
-        ? 'El servidor tardó demasiado en responder. Intenta de nuevo en un momento.'
-        : 'No hay conexión con el servidor. Revisa tu internet e intenta de nuevo.',
+        ? t('El servidor tardó demasiado en responder. Intenta de nuevo en un momento.', 'The server took too long to respond. Try again in a moment.')
+        : t('No hay conexión con el servidor. Revisa tu internet e intenta de nuevo.', "We can't reach the server. Check your internet and try again."),
     );
   } finally {
     clearTimeout(timer);
   }
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    const error = new Error(data.error || 'Algo falló. Intenta de nuevo en un momento.');
+    const error = new Error(data.error || t('Algo falló. Intenta de nuevo en un momento.', 'Something went wrong. Try again in a moment.'));
     error.status = response.status;
     throw error;
   }
@@ -252,6 +254,7 @@ function demoScheduleData() {
 }
 
 const DAY_NAMES_LOWER = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+const DAY_NAMES_EN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 function demoCheckSlotTime(catalog, { weekday, time, active }, ignoreId) {
   if (!active) return;
@@ -259,7 +262,13 @@ function demoCheckSlotTime(catalog, { weekday, time, active }, ignoreId) {
     (slot) => slot.id !== ignoreId && slot.active && !slot.archived && slot.weekday === weekday && slot.time === time,
   );
   if (clash) {
-    throw demoError(`Ya hay otra clase el ${DAY_NAMES_LOWER[weekday]} a las ${time}. Cambia la hora o pausa esa clase.`, 409);
+    throw demoError(
+      t(
+        `Ya hay otra clase el ${DAY_NAMES_LOWER[weekday]} a las ${time}. Cambia la hora o pausa esa clase.`,
+        `There's already a class on ${DAY_NAMES_EN[weekday]} at ${time}. Change the time or pause that class.`,
+      ),
+      409,
+    );
   }
 }
 
@@ -269,8 +278,11 @@ function demoSlotCounts(id) {
   return { upcoming: mine.filter((row) => row.date >= today && row.status !== 'cancelada').length, total: mine.length };
 }
 
-function plural(count, one, many) {
-  return `${count} ${count === 1 ? one : many}`;
+function upcomingText(count) {
+  return t(
+    `${count} ${count === 1 ? 'reserva próxima' : 'reservas próximas'}`,
+    `${count} upcoming ${count === 1 ? 'booking' : 'bookings'}`,
+  );
 }
 
 function demoRead() {
@@ -304,13 +316,13 @@ function demoError(message, status) {
 async function demoReserve(rawInput) {
   await wait(650);
   // Mismas reglas que el servidor
-  if (rawInput.website) throw new Error('No pudimos procesar tu reserva. Intenta de nuevo.');
+  if (rawInput.website) throw new Error(t('No pudimos procesar tu reserva. Intenta de nuevo.', "We couldn't process your booking. Please try again."));
   const fullName = cleanName(rawInput.fullName);
-  if (!fullName) throw new Error('Escribe tu nombre solo con letras, por ejemplo Ana López.');
+  if (!fullName) throw new Error(t('Escribe tu nombre solo con letras, por ejemplo Ana López.', 'Use letters only for your name, for example Ana Lopez.'));
   const phone = normalizePhone(rawInput.phone);
-  if (!phone) throw new Error('Revisa tu WhatsApp: 10 dígitos si es de EE. UU., o con lada (por ejemplo +52) si es de otro país.');
+  if (!phone) throw new Error(t('Revisa tu WhatsApp: 10 dígitos si es de EE. UU., o con lada (por ejemplo +52) si es de otro país.', 'Check your WhatsApp: 10 digits for a US number, or include the country code (for example +52) for other countries.'));
   const email = (rawInput.email || '').trim().toLowerCase() || null;
-  if (email && !isEmail(email)) throw new Error('Revisa tu correo.');
+  if (email && !isEmail(email)) throw new Error(t('Revisa tu correo.', 'Check your email.'));
   const input = { ...rawInput, fullName, phone, email };
   demoReleaseExpired();
   const catalog = demoCatalog();
@@ -318,26 +330,29 @@ async function demoReserve(rawInput) {
   const flavor = DEMO_CONFIG.flavors.find((f) => f.id === input.flavorId);
   const discipline = slot && demoDiscipline(slot.discipline, catalog);
   const today = todayISO();
-  if (!slot || !slot.active || slot.archived || !flavor) throw new Error('Esa clase ya no está disponible.');
-  if (parseISO(input.date).getDay() !== slot.weekday) throw new Error('La fecha no coincide con el día de esa clase.');
+  if (!slot || !slot.active || slot.archived || !flavor) throw new Error(t('Esa clase ya no está disponible.', 'That class is no longer available.'));
+  if (parseISO(input.date).getDay() !== slot.weekday) throw new Error(t('La fecha no coincide con el día de esa clase.', "That date doesn't match the day of that class."));
   const { windowDays } = demoBooking(catalog);
   if (input.date < today || input.date > addDaysISO(today, windowDays)) {
-    throw new Error(`Solo se puede reservar dentro de los próximos ${windowDays} días.`);
+    throw new Error(t(`Solo se puede reservar dentro de los próximos ${windowDays} días.`, `You can only book within the next ${windowDays} days.`));
   }
-  if (input.date === today && slot.time <= nowHHMM()) throw new Error('Esa clase ya empezó. Elige otra fecha.');
+  if (input.date === today && slot.time <= nowHHMM()) throw new Error(t('Esa clase ya empezó. Elige otra fecha.', 'That class already started. Pick another date.'));
 
   const list = demoRead();
   const taken = demoTaken(slot.id, input.date, list);
   if (taken >= slot.capacity) {
-    throw demoError('¡Esa clase se llenó! Elige otra fecha u horario, hay más lugares esperándote.', 409);
+    throw demoError(t('¡Esa clase se llenó! Elige otra fecha u horario, hay más lugares esperándote.', 'That class just filled up! Pick another date or time, there are more spots waiting for you.'), 409);
   }
   const samePhone = (r) => normalizePhone(r.phone) === input.phone;
   const duplicate = list.some((r) => r.slotId === slot.id && r.date === input.date && r.status !== 'cancelada' && samePhone(r));
-  if (duplicate) throw demoError('Ya tienes un lugar apartado en esa clase con este teléfono. ¡Te esperamos!', 409);
+  if (duplicate) throw demoError(t('Ya tienes un lugar apartado en esa clase con este teléfono. ¡Te esperamos!', 'You already have a spot in that class with this phone number. See you there!'), 409);
   const pending = list.filter((r) => samePhone(r) && r.status === 'pendiente' && r.date >= today).length;
   if (pending >= MAX_PENDING_PER_PHONE) {
     throw demoError(
-      `Ya tienes ${pending} reservas esperando pago. Manda tu comprobante de Zelle por WhatsApp y con gusto te apartamos más.`,
+      t(
+        `Ya tienes ${pending} reservas esperando pago. Paga las que tienes y toca «Ya pagué» para apartar más.`,
+        `You already have ${pending} bookings waiting for payment. Pay for those and tap "I've paid" to book more.`,
+      ),
       409,
     );
   }
@@ -353,6 +368,7 @@ async function demoReserve(rawInput) {
     flavorId: flavor.id,
     slotId: slot.id,
     date: input.date,
+    lang: getLang(),
     createdAt: new Date().toISOString(),
     paidReportedAt: null,
     paidConfirmedAt: null,
@@ -367,7 +383,10 @@ async function demoReserve(rawInput) {
     phone: reservation.phone,
     date: reservation.date,
     time: slot.time,
+    duration: slot.duration ?? 50,
     discipline: discipline.name,
+    slug: discipline.slug,
+    flavorId: flavor.id,
     flavor: flavor.name,
     tea: reservation.tea,
     spotsLeft: slot.capacity - taken - 1,
@@ -379,21 +398,33 @@ async function demoReserve(rawInput) {
 
 function demoFindOwn(code, phone) {
   const normalized = normalizePhone(phone);
-  const reservation = demoRead().find((r) => r.code === String(code).toUpperCase() && r.phone === normalized);
-  if (!reservation) throw demoError('No encontramos esa reserva.', 404);
+  const wanted = String(code).trim().toUpperCase();
+  const reservation = demoRead().find((r) => r.code === wanted && r.phone === normalized);
+  if (!reservation) throw demoError(t('No encontramos esa reserva.', "We couldn't find that booking."), 404);
   return reservation;
 }
 
 function demoPassView(reservation) {
   const slot = demoSlot(reservation.slotId);
   const discipline = demoDiscipline(slot.discipline);
+  const flavor = DEMO_CONFIG.flavors.find((f) => f.id === reservation.flavorId);
   return {
     code: reservation.code,
     status: reservation.status,
     cancelReason: reservation.cancelReason ?? null,
     date: reservation.date,
     time: slot.time,
+    duration: slot.duration ?? 50,
     discipline: discipline.name,
+    slug: discipline.slug,
+    fullName: reservation.fullName,
+    phone: reservation.phone,
+    tea: reservation.tea,
+    flavorId: reservation.flavorId,
+    flavor: flavor?.name ?? '',
+    priceUsd: DEMO_CONFIG.studio.priceUsd,
+    zelle: DEMO_CONFIG.studio.zelle,
+    whatsapp: DEMO_CONFIG.studio.whatsapp,
     paidReportedAt: reservation.paidReportedAt ?? null,
     paidConfirmedAt: reservation.paidConfirmedAt ?? null,
     hasProof: Boolean(readJson(DEMO_PROOFS_KEY, {})[reservation.id]),
@@ -421,12 +452,12 @@ function demoStaffPublic({ password, ...person }) {
 function demoSession(token) {
   const id = Number(String(token || '').split('.')[1]);
   const person = demoStaffList().find((item) => item.id === id && item.active);
-  if (!token?.startsWith('demo.') || !person) throw demoError('Tu sesión terminó. Vuelve a entrar.', 401);
+  if (!token?.startsWith('demo.') || !person) throw demoError(t('Tu sesión terminó. Vuelve a entrar.', 'Your session ended. Please sign in again.'), 401);
   return demoStaffPublic(person);
 }
 
 function demoRequireAdmin(staff) {
-  if (staff.role !== 'admin') throw demoError('Solo la administradora puede hacer esto.', 403);
+  if (staff.role !== 'admin') throw demoError(t('Solo la administradora puede hacer esto.', 'Only the admin can do this.'), 403);
 }
 
 function demoTeaches(staff, slot, discipline) {
@@ -464,6 +495,8 @@ function demoAdminRows(staff, filters = {}) {
       discipline: discipline.name,
       disciplineSlug: discipline.slug,
       flavor: flavor.name,
+      flavorEn: flavor.nameEn ?? null,
+      lang: r.lang ?? 'es',
       createdAt: r.createdAt,
       paidReportedAt: r.paidReportedAt ?? null,
       paidConfirmedAt: r.paidConfirmedAt ?? null,
@@ -478,7 +511,7 @@ function demoAdminRows(staff, filters = {}) {
 function demoUpdateReservation(id, changes) {
   const list = demoRead();
   const target = list.find((r) => r.id === id);
-  if (!target) throw demoError('No encontramos esa reserva.', 404);
+  if (!target) throw demoError(t('No encontramos esa reserva.', "We couldn't find that booking."), 404);
   const updated = { ...target, ...changes, updatedAt: new Date(Date.now()).toISOString() };
   demoWrite(list.map((r) => (r.id === id ? updated : r)));
   return updated;
@@ -517,10 +550,10 @@ export const api = {
 
   async reserve(input) {
     if (isDemo()) return demoReserve(input);
-    return request('/api/reservations', { method: 'POST', body: input });
+    return request('/api/reservations', { method: 'POST', body: { ...input, lang: getLang() } });
   },
 
-  /** Estado actual de un pase (para "Mi pase") */
+  /** Pase completo y su estado actual, con el código y el WhatsApp de la reserva (para "Mi pase" o para recuperarlo) */
   async passStatus(code, phone) {
     if (isDemo()) {
       await wait(200);
@@ -538,8 +571,8 @@ export const api = {
       if (reservation.status === 'cancelada') {
         throw demoError(
           reservation.cancelReason === 'sin_pago'
-            ? 'Tu lugar se liberó porque no nos llegó el pago a tiempo. Si ya pagaste, escríbenos por WhatsApp y te lo apartamos de nuevo.'
-            : 'Esa reserva está cancelada. Escríbenos por WhatsApp.',
+            ? t('Tu lugar se liberó porque no nos llegó el pago a tiempo. Si ya pagaste, escríbenos por WhatsApp y te lo apartamos de nuevo.', "Your spot was released because we didn't get your payment in time. If you already paid, message us on WhatsApp and we'll hold it again.")
+            : t('Esa reserva está cancelada. Escríbenos por WhatsApp.', 'That booking is canceled. Message us on WhatsApp.'),
           409,
         );
       }
@@ -566,7 +599,7 @@ export const api = {
     },
 
     async setup(input) {
-      if (isDemo()) throw demoError('En la vista previa ya hay cuentas de ejemplo: usuario admin, contraseña demo1234.', 400);
+      if (isDemo()) throw demoError(t('En la vista previa ya hay cuentas de ejemplo: usuario admin, contraseña demo1234.', 'The preview already has sample accounts: username admin, password demo1234.'), 400);
       return request('/api/admin/setup', { method: 'POST', body: input });
     },
 
@@ -577,7 +610,7 @@ export const api = {
           (item) => item.active && item.username === String(username).trim().toLowerCase(),
         );
         if (!person || person.password !== password) {
-          throw demoError('Usuario o contraseña incorrectos. En la vista previa usa admin / demo1234.', 401);
+          throw demoError(t('Usuario o contraseña incorrectos. En la vista previa usa admin / demo1234.', 'Wrong username or password. In the preview use admin / demo1234.'), 401);
         }
         return { token: `demo.${person.id}.${Date.now()}`, staff: demoStaffPublic(person) };
       }
@@ -586,7 +619,7 @@ export const api = {
 
     /** Solo en la vista previa: entra con una cuenta de ejemplo */
     async demoLogin(username) {
-      if (!isDemo()) throw demoError('Esto solo funciona en la vista previa.', 400);
+      if (!isDemo()) throw demoError(t('Esto solo funciona en la vista previa.', 'This only works in the preview.'), 400);
       return this.login(username, DEMO_PASSWORD);
     },
 
@@ -618,7 +651,7 @@ export const api = {
         if (current?.status === 'cancelada' && status !== 'cancelada') {
           const slot = demoSlot(current.slotId);
           if (demoTaken(current.slotId, current.date) >= slot.capacity) {
-            throw demoError('Esa clase ya está llena. Libera un lugar antes de reactivar esta reserva.', 409);
+            throw demoError(t('Esa clase ya está llena. Libera un lugar antes de reactivar esta reserva.', 'That class is full. Free up a spot before reactivating this booking.'), 409);
           }
         }
         const updated = demoUpdateReservation(id, {
@@ -635,7 +668,7 @@ export const api = {
       if (isDemo()) {
         const staff = demoSession(token);
         const row = demoAdminRows(staff).find((item) => item.id === id);
-        if (!row) throw demoError('No encontramos esa reserva en tus clases.', 404);
+        if (!row) throw demoError(t('No encontramos esa reserva en tus clases.', "We couldn't find that booking in your classes."), 404);
         const updated = demoUpdateReservation(id, { checkedInAt: present ? new Date().toISOString() : null });
         return { id, checkedInAt: updated.checkedInAt };
       }
@@ -647,7 +680,7 @@ export const api = {
       if (isDemo()) {
         demoRequireAdmin(demoSession(token));
         const proof = readJson(DEMO_PROOFS_KEY, {})[id];
-        if (!proof) throw demoError('Esta reserva no tiene captura de pago.', 404);
+        if (!proof) throw demoError(t('Esta reserva no tiene captura de pago.', 'This booking has no payment screenshot.'), 404);
         return proof;
       }
       const response = await fetch(`${settings().apiUrl || ''}/api/admin/reservations/${id}/proof`, {
@@ -655,7 +688,7 @@ export const api = {
         credentials: 'omit',
         cache: 'no-store',
       });
-      if (!response.ok) throw demoError('No pudimos abrir la captura.', response.status);
+      if (!response.ok) throw demoError(t('No pudimos abrir la captura.', "We couldn't open the screenshot."), response.status);
       return URL.createObjectURL(await response.blob());
     },
 
@@ -665,15 +698,15 @@ export const api = {
         await wait(400);
         demoRequireAdmin(demoSession(token));
         const fullName = cleanName(input.fullName);
-        if (!fullName) throw demoError('Escribe el nombre solo con letras, por ejemplo Ana López.', 400);
+        if (!fullName) throw demoError(t('Escribe el nombre solo con letras, por ejemplo Ana López.', 'Use letters only for the name, for example Ana Lopez.'), 400);
         const phone = normalizePhone(input.phone);
-        if (!phone) throw demoError('Revisa el WhatsApp: 10 dígitos si es de EE. UU., o con lada si es de otro país.', 400);
+        if (!phone) throw demoError(t('Revisa el WhatsApp: 10 dígitos si es de EE. UU., o con lada si es de otro país.', 'Check the WhatsApp number: 10 digits for the US, or include the country code for other countries.'), 400);
         const slot = demoSlot(input.slotId);
-        if (!slot || slot.archived) throw demoError('Esa clase ya no existe en el horario.', 404);
+        if (!slot || slot.archived) throw demoError(t('Esa clase ya no existe en el horario.', 'That class is no longer on the schedule.'), 404);
         const list = demoRead();
-        if (demoTaken(slot.id, input.date, list) >= slot.capacity) throw demoError('Esa clase ya está llena.', 409);
+        if (demoTaken(slot.id, input.date, list) >= slot.capacity) throw demoError(t('Esa clase ya está llena.', 'That class is full.'), 409);
         if (list.some((r) => r.slotId === slot.id && r.date === input.date && r.status !== 'cancelada' && r.phone === phone)) {
-          throw demoError('Esa persona ya tiene un lugar en esa clase.', 409);
+          throw demoError(t('Esa persona ya tiene un lugar en esa clase.', 'That person already has a spot in that class.'), 409);
         }
         const now = new Date().toISOString();
         const reservation = {
@@ -687,6 +720,7 @@ export const api = {
           flavorId: input.flavorId,
           slotId: slot.id,
           date: input.date,
+          lang: getLang(),
           createdAt: now,
           paidReportedAt: null,
           paidConfirmedAt: input.paid ? now : null,
@@ -695,7 +729,7 @@ export const api = {
         demoWrite([...list, reservation]);
         return demoAdminRows(demoSession(token)).find((row) => row.id === reservation.id);
       }
-      return request('/api/admin/reservations', { method: 'POST', body: input, token });
+      return request('/api/admin/reservations', { method: 'POST', body: { ...input, lang: getLang() }, token });
     },
 
     /** Horarios, clases y ajustes de reservas */
@@ -738,13 +772,16 @@ export const api = {
         demoRequireAdmin(demoSession(token));
         const catalog = demoCatalog();
         const slot = catalog.slots.find((item) => item.id === id && !item.archived);
-        if (!slot) throw demoError('Ese horario ya no existe.', 404);
+        if (!slot) throw demoError(t('Ese horario ya no existe.', 'That time slot no longer exists.'), 404);
         const wanted = { ...slot, ...changes, coach: 'coach' in changes ? changes.coach || null : slot.coach };
         const moved = wanted.discipline !== slot.discipline || wanted.weekday !== slot.weekday || wanted.time !== slot.time;
         const counts = demoSlotCounts(id);
         if (moved && counts.upcoming > 0) {
           throw demoError(
-            `Este horario tiene ${plural(counts.upcoming, 'reserva próxima', 'reservas próximas')}. Para no confundir a nadie, crea el horario nuevo y pausa este; cuando pasen esas clases lo puedes quitar.`,
+            t(
+              `Este horario tiene ${upcomingText(counts.upcoming)}. Para no confundir a nadie, crea el horario nuevo y pausa este; cuando pasen esas clases lo puedes quitar.`,
+              `This time slot has ${upcomingText(counts.upcoming)}. To avoid confusion, create the new slot and pause this one; once those classes pass you can remove it.`,
+            ),
             409,
           );
         }
@@ -770,7 +807,10 @@ export const api = {
         const counts = demoSlotCounts(id);
         if (counts.upcoming > 0) {
           throw demoError(
-            `Este horario tiene ${plural(counts.upcoming, 'reserva próxima', 'reservas próximas')}. Páusalo para que nadie más reserve y quítalo cuando pasen.`,
+            t(
+              `Este horario tiene ${upcomingText(counts.upcoming)}. Páusalo para que nadie más reserve y quítalo cuando pasen.`,
+              `This time slot has ${upcomingText(counts.upcoming)}. Pause it so nobody else books, and remove it once they pass.`,
+            ),
             409,
           );
         }
@@ -805,8 +845,8 @@ export const api = {
         const current = demoBooking();
         const wanted = { ...current, ...value };
         const days = (n) => Number.isInteger(n) && n >= 1 && n <= 30;
-        if (!days(wanted.windowDays) || !days(wanted.resetEveryDays)) throw demoError('Elige de 1 a 30 días.', 400);
-        if (!RELEASE_HOUR_OPTIONS.includes(wanted.releaseHours)) throw demoError('Elige una de las opciones.', 400);
+        if (!days(wanted.windowDays) || !days(wanted.resetEveryDays)) throw demoError(t('Elige de 1 a 30 días.', 'Choose from 1 to 30 days.'), 400);
+        if (!RELEASE_HOUR_OPTIONS.includes(wanted.releaseHours)) throw demoError(t('Elige una de las opciones.', 'Choose one of the options.'), 400);
         // Al encender el reinicio automático, la cuenta de días empieza hoy
         if (wanted.resetEnabled && !current.resetEnabled) wanted.lastResetAt = new Date(Date.now()).toISOString();
         demoSaveBooking(wanted);
@@ -842,10 +882,10 @@ export const api = {
           const list = demoStaffList();
           const username = String(input.username || '').trim().toLowerCase();
           if (username.length > 120 || !(/^[a-z0-9._-]{3,30}$/.test(username) || /^[a-z0-9._%+-]{1,64}@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(username))) {
-            throw demoError('Escribe un correo (nombre@ejemplo.com) o un usuario de 3 a 30 letras o números, sin espacios ni acentos.', 400);
+            throw demoError(t('Escribe un correo (nombre@ejemplo.com) o un usuario de 3 a 30 letras o números, sin espacios ni acentos.', 'Enter an email (name@example.com) or a username with 3 to 30 letters or numbers, no spaces or accents.'), 400);
           }
-          if (String(input.password || '').length < 8) throw demoError('La contraseña debe tener al menos 8 caracteres.', 400);
-          if (list.some((item) => item.username === username)) throw demoError('Ese usuario ya existe. Elige otro.', 409);
+          if (String(input.password || '').length < 8) throw demoError(t('La contraseña debe tener al menos 8 caracteres.', 'The password must be at least 8 characters.'), 400);
+          if (list.some((item) => item.username === username)) throw demoError(t('Ese usuario ya existe. Elige otro.', 'That username already exists. Choose another one.'), 409);
           const person = {
             id: Math.max(0, ...list.map((item) => item.id)) + 1,
             name: input.name.trim(),
@@ -866,10 +906,10 @@ export const api = {
           const me = demoSession(token);
           demoRequireAdmin(me);
           if (id === me.id && (changes.active === false || changes.role === 'coach')) {
-            throw demoError('No puedes quitarte tu propio acceso de administradora.', 400);
+            throw demoError(t('No puedes quitarte tu propio acceso de administradora.', "You can't remove your own admin access."), 400);
           }
           if (changes.password !== undefined && String(changes.password).length < 8) {
-            throw demoError('La contraseña debe tener al menos 8 caracteres.', 400);
+            throw demoError(t('La contraseña debe tener al menos 8 caracteres.', 'The password must be at least 8 characters.'), 400);
           }
           const list = demoStaffList().map((item) => (item.id === id ? { ...item, ...changes } : item));
           writeJson(DEMO_STAFF_KEY, list);

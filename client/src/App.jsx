@@ -1,5 +1,5 @@
 import { AnimatePresence, MotionConfig } from 'framer-motion';
-import { useCallback, useEffect, useState } from 'react';
+import { Fragment, useCallback, useEffect, useState } from 'react';
 import AdminPage from './components/AdminPage.jsx';
 import BookingSheet from './components/BookingSheet.jsx';
 import Disciplines from './components/Disciplines.jsx';
@@ -8,6 +8,7 @@ import Footer from './components/Footer.jsx';
 import Hero from './components/Hero.jsx';
 import Motivation from './components/Motivation.jsx';
 import Navbar from './components/Navbar.jsx';
+import PassSheet from './components/PassSheet.jsx';
 import Policies from './components/Policies.jsx';
 import Schedule from './components/Schedule.jsx';
 import StickyCta from './components/StickyCta.jsx';
@@ -15,8 +16,16 @@ import Steps from './components/Steps.jsx';
 import Studio from './components/Studio.jsx';
 import Vibe from './components/Vibe.jsx';
 import { Contact, FinalCta } from './components/Visit.jsx';
-import { useHashRoute, useMyPass, useStudioData, useTheme } from './lib/hooks.js';
+import { useHashRoute, useStudioData, useTheme } from './lib/hooks.js';
+import { t, useLang } from './lib/i18n.js';
 import { sectionLink, setHash } from './lib/nav.js';
+import { normalizeCode, usePasses } from './lib/passes.js';
+
+/** #pass/TRB-XXXXX: enlace directo a un pase (lo mandan Tribu o la clienta a sí misma) */
+function passCodeFromHash() {
+  const match = window.location.hash.match(/^#pass\/([A-Za-z0-9-]{5,12})$/);
+  return match ? normalizeCode(match[1]) : null;
+}
 
 function LoadingBand() {
   return (
@@ -34,10 +43,10 @@ function ErrorBand({ message, onRetry }) {
   return (
     <section className="band">
       <div className="wrap error-band" role="alert">
-        <h2>Ups, no pudimos cargar los horarios</h2>
+        <h2>{t('Ups, no pudimos cargar los horarios', "Oops, we couldn't load the schedule")}</h2>
         <p>{message}</p>
         <button type="button" className="button button-primary" onClick={onRetry}>
-          Intentar otra vez
+          {t('Intentar otra vez', 'Try again')}
         </button>
       </div>
     </section>
@@ -45,34 +54,44 @@ function ErrorBand({ message, onRetry }) {
 }
 
 export default function App() {
+  const [lang, changeLang] = useLang();
   const [theme, toggleTheme] = useTheme();
   const hashRoute = useHashRoute();
   const [route, setRoute] = useState(hashRoute);
   const { status, config, taken, error, reload, refreshTaken } = useStudioData();
-  const [booking, setBooking] = useState(null);
-  const [myPass, saveMyPass] = useMyPass();
+  // sheet: { type: 'booking', preset } o { type: 'pass', findCode }
+  const [sheet, setSheet] = useState(null);
+  const { passes, now, savePass, updatePass } = usePasses(config?.timeZone ?? 'America/Denver');
 
   // El #admin de la URL sigue funcionando, pero la app no depende de él
   useEffect(() => setRoute(hashRoute), [hashRoute]);
 
-  const openBooking = useCallback((preset = {}) => setBooking(preset), []);
-  const closeBooking = useCallback(() => setBooking(null), []);
-  const openPass = useCallback(() => myPass && setBooking({ pass: myPass }), [myPass]);
-  // El pase guardado en el teléfono se actualiza cuando cambia el estado del pago
-  const updatePassStatus = useCallback(
-    (code, status) => {
-      if (myPass?.result?.code === code && myPass.result.status !== status) {
-        saveMyPass({ ...myPass, result: { ...myPass.result, status } });
-      }
-    },
-    [myPass, saveMyPass],
-  );
+  useEffect(() => {
+    document.title = t('Tribu Fit Club: cycling, jump, pilates, barre y boxing', 'Tribu Fit Club: cycling, jump, pilates, barre and boxing');
+  }, [lang]);
+
+  // Enlace a un pase: lo abre (si está en este teléfono) o pide el WhatsApp para traerlo
+  useEffect(() => {
+    const openFromHash = () => {
+      const code = passCodeFromHash();
+      if (!code) return;
+      setSheet({ type: 'pass', findCode: code });
+      setHash('');
+    };
+    openFromHash();
+    window.addEventListener('hashchange', openFromHash);
+    return () => window.removeEventListener('hashchange', openFromHash);
+  }, []);
+
+  const openBooking = useCallback((preset = {}) => setSheet({ type: 'booking', preset }), []);
+  const closeSheet = useCallback(() => setSheet(null), []);
+  const openPass = useCallback(() => setSheet({ type: 'pass' }), []);
   const handleBooked = useCallback(
-    (booked) => {
-      saveMyPass(booked);
+    (pass) => {
+      savePass(pass);
       refreshTaken();
     },
-    [saveMyPass, refreshTaken],
+    [savePass, refreshTaken],
   );
 
   const openAdmin = useCallback(() => {
@@ -87,7 +106,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (route === 'admin') setBooking(null);
+    if (route === 'admin') setSheet(null);
   }, [route]);
 
   const price = config?.studio?.priceUsd ?? 20;
@@ -95,22 +114,34 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
+      {/* Al cambiar de idioma se vuelve a dibujar todo con los textos nuevos */}
+      <Fragment key={lang}>
       {route === 'admin' ? (
-        <AdminPage theme={theme} onToggleTheme={toggleTheme} onExit={exitAdmin} config={config} onConfigChange={reload} />
+        <AdminPage
+          theme={theme}
+          onToggleTheme={toggleTheme}
+          lang={lang}
+          onChangeLang={changeLang}
+          onExit={exitAdmin}
+          config={config}
+          onConfigChange={reload}
+        />
       ) : (
         <>
           <a className="skip-link" {...sectionLink('clases')}>
-            Saltar al contenido
+            {t('Saltar al contenido', 'Skip to content')}
           </a>
           <Navbar
             theme={theme}
             onToggleTheme={toggleTheme}
+            lang={lang}
+            onChangeLang={changeLang}
             onBook={openBooking}
-            hasPass={Boolean(myPass)}
+            passes={passes}
             onOpenPass={openPass}
           />
           <main>
-            <Hero price={price} address={config?.studio?.address} onBook={openBooking} />
+            <Hero price={price} address={config?.studio?.address} onBook={openBooking} onOpenPass={openPass} hasPass={passes.length > 0} />
             <Motivation />
             {status === 'error' && <ErrorBand message={error} onRetry={reload} />}
             {status === 'loading' && !config && <LoadingBand />}
@@ -127,38 +158,46 @@ export default function App() {
                 />
                 <Studio disciplines={config.disciplines} />
                 <Vibe />
-                <Steps price={price} onBook={openBooking} />
-                <Policies policies={config.policies} />
+                <Steps price={price} onBook={openBooking} onOpenPass={openPass} />
+                <Policies policies={t(config.policies, config.policiesEn?.length ? config.policiesEn : config.policies)} />
                 <Contact studio={config.studio} />
                 <FinalCta price={price} onBook={openBooking} />
               </>
             )}
           </main>
-          <Footer onOpenAdmin={openAdmin} address={config?.studio?.address} />
-          <StickyCta
-            price={price}
-            hidden={Boolean(booking)}
-            onBook={openBooking}
-            myPass={myPass}
-            onOpenPass={openPass}
-          />
+          <Footer onOpenAdmin={openAdmin} address={config?.studio?.address} lang={lang} onChangeLang={changeLang} />
+          <StickyCta price={price} hidden={Boolean(sheet)} onBook={openBooking} passes={passes} now={now} onOpenPass={openPass} />
         </>
       )}
 
       <AnimatePresence>
-        {booking && ready && (
+        {sheet?.type === 'booking' && ready && (
           <BookingSheet
             key="reserva"
             config={config}
             taken={taken}
-            initial={booking}
-            onClose={closeBooking}
+            now={now}
+            initial={sheet.preset}
+            onClose={closeSheet}
             onBooked={handleBooked}
             onRefresh={refreshTaken}
-            onPassUpdate={updatePassStatus}
+            onPassUpdate={updatePass}
+          />
+        )}
+        {sheet?.type === 'pass' && ready && (
+          <PassSheet
+            key="pase"
+            passes={passes}
+            now={now}
+            config={config}
+            findCode={sheet.findCode}
+            onClose={closeSheet}
+            onFound={savePass}
+            onUpdate={updatePass}
           />
         )}
       </AnimatePresence>
+      </Fragment>
     </MotionConfig>
   );
 }

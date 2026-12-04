@@ -96,33 +96,3 @@ export function useStudioData() {
 export function spotsLeft(slot, date, taken) {
   return Math.max(0, slot.capacity - (taken.get(`${slot.id}|${date}`) || 0));
 }
-
-
-const PASS_KEY = 'tribu-mi-pase';
-
-/**
- * Último pase reservado en este teléfono, para volver a verlo aunque se cierre la hoja.
- * Se borra solo cuando la clase ya pasó.
- */
-export function useMyPass() {
-  const [pass, setPass] = useState(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem(PASS_KEY));
-      return saved?.result?.date && saved.result.date >= todayISO() ? saved : null;
-    } catch {
-      return null;
-    }
-  });
-
-  const save = useCallback((value) => {
-    setPass(value);
-    try {
-      if (value) localStorage.setItem(PASS_KEY, JSON.stringify(value));
-      else localStorage.removeItem(PASS_KEY);
-    } catch {
-      // Sin almacenamiento: el pase solo vive mientras la página está abierta
-    }
-  }, []);
-
-  return [pass, save];
-}

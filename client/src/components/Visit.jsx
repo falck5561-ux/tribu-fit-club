@@ -8,6 +8,7 @@ import {
   splitAddress,
   whatsappLink,
 } from '../lib/links.js';
+import { t } from '../lib/i18n.js';
 import { RevealTitle } from './Effects.jsx';
 import { ChatIcon, CheckIcon, ClockIcon, CopyIcon, InstagramIcon, PinIcon } from './Icons.jsx';
 import { TribuMark } from './Logo.jsx';
@@ -78,7 +79,7 @@ function Location({ address }) {
         href={directionsLink(address)}
         target="_blank"
         rel="noreferrer"
-        aria-label={`Ver cómo llegar a Tribu Fit Club, ${address}`}
+        aria-label={t(`Ver cómo llegar a Tribu Fit Club, ${address}`, `Get directions to Tribu Fit Club, ${address}`)}
       >
         <MapArt />
         <span className="map-pin" aria-hidden="true">
@@ -102,14 +103,14 @@ function Location({ address }) {
         </address>
         <div className="location-actions">
           <a className="button button-primary" href={directionsLink(address)} target="_blank" rel="noreferrer">
-            Cómo llegar
+            {t('Cómo llegar', 'Get directions')}
           </a>
           <a className="button button-ghost" href={appleMapsLink(address)} target="_blank" rel="noreferrer">
-            Mapas de Apple
+            {t('Mapas de Apple', 'Apple Maps')}
           </a>
           <button type="button" className="button button-ghost" onClick={copyAddress}>
             {copied ? <CheckIcon size={18} /> : <CopyIcon size={18} />}
-            <span aria-live="polite">{copied ? 'Copiada' : 'Copiar dirección'}</span>
+            <span aria-live="polite">{copied ? t('Copiada', 'Copied') : t('Copiar dirección', 'Copy address')}</span>
           </button>
         </div>
       </div>
@@ -126,16 +127,16 @@ export function Contact({ studio }) {
       label: 'WhatsApp',
       value: formatPhone(studio.whatsapp),
       link: {
-        href: whatsappLink(studio.whatsapp, '¡Hola, Tribu! Quiero información de las clases.'),
-        text: 'Escríbenos',
+        href: whatsappLink(studio.whatsapp, t('¡Hola, Tribu! Quiero información de las clases.', "Hi Tribu! I'd like info about the classes.")),
+        text: t('Escríbenos', 'Message us'),
       },
     },
-    studio.hours && { Icon: ClockIcon, label: 'Horario del club', value: studio.hours },
+    studio.hours && { Icon: ClockIcon, label: t('Horario del club', 'Club hours'), value: t(studio.hours, studio.hoursEn || studio.hours) },
     instagram && {
       Icon: InstagramIcon,
       label: 'Instagram',
       value: `@${studio.instagram.replace(/^@/, '')}`,
-      link: { href: instagram, text: 'Síguenos' },
+      link: { href: instagram, text: t('Síguenos', 'Follow us') },
     },
   ].filter(Boolean);
 
@@ -143,10 +144,12 @@ export function Contact({ studio }) {
     <section className="band" id="visitanos" aria-labelledby="visitanos-titulo">
       <div className="wrap visit">
         <div className="section-head">
-          <RevealTitle id="visitanos-titulo">Ven a conocernos</RevealTitle>
+          <RevealTitle id="visitanos-titulo">{t('Ven a conocernos', 'Come meet us')}</RevealTitle>
           <p className="section-lead">
-            Te esperamos en Denver. Si tienes cualquier duda antes de tu primera clase, escríbenos y te respondemos con
-            gusto.
+            {t(
+              'Te esperamos en Denver. Si tienes cualquier duda antes de tu primera clase, escríbenos y te respondemos con gusto.',
+              "We're waiting for you in Denver. If you have any questions before your first class, message us and we'll be happy to help.",
+            )}
           </p>
         </div>
 
@@ -183,13 +186,16 @@ export function FinalCta({ price = 20, onBook }) {
       <div className="final-inner">
         <TribuMark className="final-mark" gap="var(--sign-gap)" />
         <h2 id="final-titulo" className="final-title">
-          Nos vemos en clase
+          {t('Nos vemos en clase', 'See you in class')}
         </h2>
         <p className="final-text">
-          Tu lugar te está esperando. ${price} por clase, con té y batido de proteína incluidos.
+          {t(
+            `Tu lugar te está esperando. $${price} por clase, con té y batido de proteína incluidos.`,
+            `Your spot is waiting. $${price} per class, tea and protein shake included.`,
+          )}
         </p>
         <button type="button" className="button button-light button-large" onClick={() => onBook()}>
-          Reservar mi clase
+          {t('Reservar mi clase', 'Book my class')}
         </button>
       </div>
     </section>

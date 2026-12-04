@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { useEffect, useMemo, useState } from 'react';
-import { DAY_NAMES, WEEK_ORDER, formatDateLong, formatDateShort, parseISO, splitTime, upcomingDates } from '../lib/dates.js';
+import { DAY_NAMES, WEEK_ORDER, formatDateLong, formatDayMonth, parseISO, splitTime, upcomingDates } from '../lib/dates.js';
+import { t } from '../lib/i18n.js';
 import { spotsLeft } from '../lib/hooks.js';
 import { listNames } from '../lib/links.js';
 import { RevealTitle } from './Effects.jsx';
@@ -23,10 +24,10 @@ function startOf(date, time) {
 }
 
 function spotsLabel(left) {
-  if (left === 0) return 'Clase llena';
-  if (left === 1) return '¡Solo queda 1 lugar!';
-  if (left <= 3) return `¡Solo quedan ${left}!`;
-  return `${left} lugares libres`;
+  if (left === 0) return t('Clase llena', 'Class full');
+  if (left === 1) return t('¡Solo queda 1 lugar!', 'Only 1 spot left!');
+  if (left <= 3) return t(`¡Solo quedan ${left}!`, `Only ${left} left!`);
+  return t(`${left} lugares libres`, `${left} spots open`);
 }
 
 function CountUnit({ value, label }) {
@@ -70,18 +71,23 @@ function NextClass({ next, discipline, taken, onBook }) {
         <DisciplineIcon slug={next.slot.discipline} size={180} strokeWidth={1.2} />
       </span>
       <div className="next-class-info">
-        <p className="next-class-kicker">Tu próxima clase</p>
+        <p className="next-class-kicker">{t('Tu próxima clase', 'Your next class')}</p>
         <p className="next-class-name">{discipline?.name}</p>
         <p className="next-class-when">
-          {formatDateLong(next.date)}, {time} {period}
+          {formatDateLong(next.date)}
+          {t(', ', ' at ')}
+          {time} {period}
         </p>
         <p className="next-class-spots">{spotsLabel(left)}</p>
       </div>
       <div className="next-class-count">
-        <p className="next-class-kicker">Empieza en</p>
-        <div className="count" aria-label={`Empieza en ${days} días, ${hours} horas y ${minutes} minutos`}>
-          <CountUnit value={days} label={days === 1 ? 'día' : 'días'} />
-          <CountUnit value={hours} label="horas" />
+        <p className="next-class-kicker">{t('Empieza en', 'Starts in')}</p>
+        <div
+          className="count"
+          aria-label={t(`Empieza en ${days} días, ${hours} horas y ${minutes} minutos`, `Starts in ${days} days, ${hours} hours and ${minutes} minutes`)}
+        >
+          <CountUnit value={days} label={days === 1 ? t('día', 'day') : t('días', 'days')} />
+          <CountUnit value={hours} label={t('horas', 'hours')} />
           <CountUnit value={minutes} label="min" />
         </div>
         <button
@@ -90,7 +96,7 @@ function NextClass({ next, discipline, taken, onBook }) {
           disabled={left === 0}
           onClick={() => onBook({ slotId: next.slot.id, date: next.date })}
         >
-          {left === 0 ? 'Clase llena' : 'Apartar mi lugar'}
+          {left === 0 ? t('Clase llena', 'Class full') : t('Apartar mi lugar', 'Save my spot')}
         </button>
       </div>
     </motion.div>
@@ -101,9 +107,9 @@ function NextClass({ next, discipline, taken, onBook }) {
 function windowText(days) {
   if (days % 7 === 0) {
     const weeks = days / 7;
-    return `${weeks} ${weeks === 1 ? 'semana' : 'semanas'}`;
+    return weeks === 1 ? t('1 semana', '1 week') : t(`${weeks} semanas`, `${weeks} weeks`);
   }
-  return `${days} ${days === 1 ? 'día' : 'días'}`;
+  return days === 1 ? t('1 día', '1 day') : t(`${days} días`, `${days} days`);
 }
 
 function AgendaCard({ slot, discipline, taken, windowDays, onBook }) {
@@ -126,17 +132,20 @@ function AgendaCard({ slot, discipline, taken, windowDays, onBook }) {
             {discipline?.name}
           </span>
         </p>
-        {coaches.length > 0 && <p className="agenda-coach">con {listNames(coaches, 'o')}</p>}
-        <p className={`agenda-spots ${tone}`}>{date ? spotsLabel(left) : 'Sin fechas abiertas'}</p>
+        {coaches.length > 0 && <p className="agenda-coach">{t(`con ${listNames(coaches, 'o')}`, `with ${listNames(coaches, 'o')}`)}</p>}
+        <p className={`agenda-spots ${tone}`}>{date ? spotsLabel(left) : t('Sin fechas abiertas', 'No open dates')}</p>
       </div>
       <button
         type="button"
         className="button button-outline button-small agenda-book"
         disabled={!date || left === 0}
         onClick={() => onBook({ slotId: slot.id, date })}
-        aria-label={`Reservar ${discipline?.name} del ${DAY_NAMES[slot.weekday].toLowerCase()} ${time} ${period}`}
+        aria-label={t(
+          `Reservar ${discipline?.name} del ${DAY_NAMES[slot.weekday].toLowerCase()} ${time} ${period}`,
+          `Book ${discipline?.name} on ${DAY_NAMES[slot.weekday]} at ${time} ${period}`,
+        )}
       >
-        {left === 0 && date ? 'Llena' : 'Reservar'}
+        {left === 0 && date ? t('Llena', 'Full') : t('Reservar', 'Book')}
       </button>
     </li>
   );
@@ -170,9 +179,12 @@ export default function Schedule({ slots, disciplines, taken, windowDays, onBook
     <section className="band" id="horarios" aria-labelledby="horarios-titulo">
       <div className="wrap">
         <div className="section-head">
-          <RevealTitle id="horarios-titulo">Hay un lugar esperándote</RevealTitle>
+          <RevealTitle id="horarios-titulo">{t('Hay un lugar esperándote', "There's a spot waiting for you")}</RevealTitle>
           <p className="section-lead">
-            Elige tu horario y asegura tu clase favorita. Puedes reservar hasta con {windowText(windowDays)} de anticipación.
+            {t(
+              `Elige tu horario y asegura tu clase favorita. Puedes reservar hasta con ${windowText(windowDays)} de anticipación.`,
+              `Pick your time and lock in your favorite class. You can book up to ${windowText(windowDays)} ahead.`,
+            )}
           </p>
         </div>
 
@@ -191,7 +203,7 @@ export default function Schedule({ slots, disciplines, taken, windowDays, onBook
             <section key={day} className={`agenda-day ${daySlots.length ? '' : 'is-empty'}`} aria-label={DAY_NAMES[day]}>
               <h3 className="agenda-day-head">
                 <span>{DAY_NAMES[day]}</span>
-                {date && <small>{formatDateShort(date)}</small>}
+                {date && <small>{formatDayMonth(date)}</small>}
               </h3>
               {daySlots.length ? (
                 <ul>
@@ -207,7 +219,7 @@ export default function Schedule({ slots, disciplines, taken, windowDays, onBook
                   ))}
                 </ul>
               ) : (
-                <p className="agenda-rest">Día de descanso</p>
+                <p className="agenda-rest">{t('Día de descanso', 'Rest day')}</p>
               )}
             </section>
           ))}

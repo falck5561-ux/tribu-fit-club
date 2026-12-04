@@ -1,6 +1,7 @@
 import qrcode from 'qrcode-generator';
 import { useMemo } from 'react';
 import { formatDateLong, formatTime } from '../lib/dates.js';
+import { t } from '../lib/i18n.js';
 import { directionsLink, splitAddress } from '../lib/links.js';
 import { PinIcon } from './Icons.jsx';
 import { TribuMark } from './Logo.jsx';
@@ -30,19 +31,21 @@ export function QrCode({ value, label }) {
 }
 
 /** Pase de la clase: lo que eligió la persona + su código y QR para llegar al estudio */
-export default function ReservationPass({ reservation, person, qrText, slug, place, status = 'Pago pendiente' }) {
+export default function ReservationPass({ reservation, person, qrText, slug, place, status, flavor = reservation.flavor }) {
   const [street, city] = splitAddress(place);
-  const tea = reservation.tea === 'frio' ? 'Frío' : 'Caliente';
+  const tea = reservation.tea === 'frio' ? t('Frío', 'Iced') : t('Caliente', 'Hot');
   return (
-    <article className={`pass tone-${slug}`} aria-label={`Pase de ${reservation.discipline}`}>
+    <article className={`pass tone-${slug}`} aria-label={t(`Pase de ${reservation.discipline}`, `${reservation.discipline} pass`)}>
       <div className="pass-top">
         <p className="pass-brand">
           <TribuMark className="pass-mark" />
-          Pase de clase
+          {t('Pase de clase', 'Class pass')}
         </p>
         <p className="pass-name">{reservation.discipline}</p>
         <p className="pass-when">
-          {formatDateLong(reservation.date)}, {formatTime(reservation.time)}
+          {formatDateLong(reservation.date)}
+          {t(', ', ' at ')}
+          {formatTime(reservation.time)}
         </p>
         {place && (
           <a className="pass-place" href={directionsLink(place)} target="_blank" rel="noreferrer">
@@ -55,20 +58,22 @@ export default function ReservationPass({ reservation, person, qrText, slug, pla
         )}
         <dl className="pass-details">
           <div>
-            <dt>Nombre</dt>
+            <dt>{t('Nombre', 'Name')}</dt>
             <dd>{person.fullName}</dd>
           </div>
           <div>
-            <dt>Té</dt>
+            <dt>{t('Té', 'Tea')}</dt>
             <dd>{tea}</dd>
           </div>
           <div>
-            <dt>Batido</dt>
-            <dd>{reservation.flavor}</dd>
+            <dt>{t('Batido', 'Shake')}</dt>
+            <dd>{flavor}</dd>
           </div>
           <div>
             <dt>Total</dt>
-            <dd>${reservation.priceUsd ?? 20} por Zelle</dd>
+            <dd>
+              ${reservation.priceUsd ?? 20} {t('por Zelle', 'via Zelle')}
+            </dd>
           </div>
         </dl>
       </div>
@@ -77,10 +82,10 @@ export default function ReservationPass({ reservation, person, qrText, slug, pla
 
       <div className="pass-bottom">
         <div className="pass-qr">
-          <QrCode value={qrText} label={`Código QR de la reserva ${reservation.code}`} />
+          <QrCode value={qrText} label={t(`Código QR de la reserva ${reservation.code}`, `QR code for booking ${reservation.code}`)} />
         </div>
         <div className="pass-code">
-          <span>Tu código</span>
+          <span>{t('Tu código', 'Your code')}</span>
           <strong>{reservation.code}</strong>
           <span className="pass-status">{status}</span>
         </div>

@@ -1,25 +1,42 @@
 import { motion, useMotionValue, useReducedMotion, useScroll, useSpring, useTransform } from 'framer-motion';
-import { useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { localized, t } from '../lib/i18n.js';
 import { scrollToSection } from '../lib/nav.js';
-import { DisciplineIcon, PinIcon } from './Icons.jsx';
+import { DisciplineIcon, PinIcon, TicketIcon } from './Icons.jsx';
 import { splitAddress } from '../lib/links.js';
 import { TribuMark } from './Logo.jsx';
 
-const SIGN_ITEMS = [
-  { slug: 'cycling', label: 'Cycling' },
-  { slug: 'jump', label: 'Jump' },
-  { slug: 'pilates', label: 'Pilates' },
-  { slug: 'barre', label: 'Barre' },
-  { slug: 'boxing', label: 'Boxing' },
-  { slug: 'hydration', label: 'Estación de hidratación' },
-];
+const SIGN_ITEMS = localized(
+  [
+    { slug: 'cycling', label: 'Cycling' },
+    { slug: 'jump', label: 'Jump' },
+    { slug: 'pilates', label: 'Pilates' },
+    { slug: 'barre', label: 'Barre' },
+    { slug: 'boxing', label: 'Boxing' },
+    { slug: 'hydration', label: 'Estación de hidratación' },
+  ],
+  [
+    { slug: 'cycling', label: 'Cycling' },
+    { slug: 'jump', label: 'Jump' },
+    { slug: 'pilates', label: 'Pilates' },
+    { slug: 'barre', label: 'Barre' },
+    { slug: 'boxing', label: 'Boxing' },
+    { slug: 'hydration', label: 'Hydration station' },
+  ],
+);
 
 // El letrero se "enciende" al cargar, como la luz de fondo del letrero del estudio
+let introPlayed = false;
 const LIGHT_TIMING = { duration: 1.25, delay: 0.35, times: [0, 0.18, 0.3, 0.52, 0.66, 1], ease: 'linear' };
 
-export default function Hero({ price = 20, address, onBook }) {
+export default function Hero({ price = 20, address, onBook, onOpenPass, hasPass }) {
   const [street, city] = splitAddress(address);
-  const reduce = useReducedMotion();
+  // La entrada con luces solo se ve la primera vez; al cambiar de idioma el inicio aparece al instante
+  const [skipIntro] = useState(() => introPlayed);
+  useEffect(() => {
+    introPlayed = true;
+  }, []);
+  const reduce = useReducedMotion() || skipIntro;
   const sectionRef = useRef(null);
   const pointerX = useMotionValue(0);
   const pointerY = useMotionValue(0);
@@ -121,19 +138,29 @@ export default function Hero({ price = 20, address, onBook }) {
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: reduce ? 0 : 1.3, duration: 0.7 }}
         >
-          <p className="hero-tagline">Tu momento de moverte empieza aquí.</p>
+          <p className="hero-tagline">{t('Tu momento de moverte empieza aquí.', 'Your time to move starts here.')}</p>
           <p className="hero-lead">
-            Ven a sudar, reírte y salir sintiéndote increíble. Grupos pequeños, música que te prende y coaches que te
-            echan porras de principio a fin. Por ${price} tu clase incluye té y batido de proteína.
+            {t(
+              `Ven a sudar, reírte y salir sintiéndote increíble. Grupos pequeños, música que te prende y coaches que te echan porras de principio a fin. Por $${price} tu clase incluye té y batido de proteína.`,
+              `Come sweat, laugh and leave feeling amazing. Small groups, music that fires you up and coaches cheering you on from start to finish. For $${price}, your class includes tea and a protein shake.`,
+            )}
           </p>
           <div className="hero-actions">
             <button type="button" className="button button-light button-large" onClick={() => onBook()}>
-              Reservar mi clase
+              {t('Reservar mi clase', 'Book my class')}
             </button>
             <button type="button" className="button button-glass button-large" onClick={() => scrollToSection('horarios')}>
-              Ver horarios
+              {t('Ver horarios', 'See schedule')}
             </button>
           </div>
+          <button type="button" className="hero-pass" onClick={onOpenPass}>
+            <TicketIcon size={18} />
+            <span>
+              {hasPass
+                ? t('Ver mi pase y avisar mi pago', 'See my pass and report my payment')
+                : t('¿Ya reservaste? Ver mi pase', 'Already booked? See my pass')}
+            </span>
+          </button>
           {street && (
             <a
               className="hero-where"
@@ -159,7 +186,7 @@ export default function Hero({ price = 20, address, onBook }) {
         onClick={() => scrollToSection('clases')}
         style={{ opacity: cueOpacity }}
       >
-        <span className="hero-scroll-text">Desliza y conoce las clases</span>
+        <span className="hero-scroll-text">{t('Desliza y conoce las clases', 'Scroll to see the classes')}</span>
         <span className="hero-scroll-line" aria-hidden="true" />
       </motion.button>
     </section>

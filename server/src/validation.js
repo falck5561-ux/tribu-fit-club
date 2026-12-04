@@ -108,4 +108,6 @@ export const reservationInput = z.object({
   }),
   // Campo trampa: es invisible para las personas; si llega con texto, lo llenó un robot
   website: z.string().max(200).optional(),
+  // Idioma de la página al reservar: los recordatorios por WhatsApp salen en ese idioma
+  lang: z.enum(['es', 'en']).optional(),
 });

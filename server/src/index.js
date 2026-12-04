@@ -11,6 +11,7 @@ import { ZodError } from 'zod';
 import { pool } from './db.js';
 import { adminTokenProblem } from './auth.js';
 import { releaseExpiredSoon } from './booking.js';
+import { limitMessage, requestLang, translate } from './i18n.js';
 import adminRouter from './routes/admin.js';
 import publicRouter from './routes/public.js';
 import { HttpError } from './utils.js';
@@ -55,7 +56,15 @@ app.use((req, res, next) => {
 });
 
 if (allowedOrigins.length) {
-  app.use('/api', cors({ origin: allowedOrigins, methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE'], maxAge: 600 }));
+  app.use(
+    '/api',
+    cors({
+      origin: allowedOrigins,
+      methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE'],
+      allowedHeaders: ['Content-Type', 'Authorization', 'Accept', 'X-Lang'],
+      maxAge: 600,
+    }),
+  );
 }
 
 // Solo JSON y pequeño: un formulario de otra página no puede mandar reservas a escondidas.
@@ -74,7 +83,7 @@ app.use(
   limiter({
     windowMs: 15 * 60 * 1000,
     limit: 300,
-    message: { error: 'Demasiadas solicitudes seguidas. Espera un momento e intenta de nuevo.' },
+    message: limitMessage('Demasiadas solicitudes seguidas. Espera un momento e intenta de nuevo.'),
   }),
 );
 
@@ -84,12 +93,12 @@ app.post(
   limiter({
     windowMs: 15 * 60 * 1000,
     limit: 8,
-    message: { error: 'Hiciste muchas reservas seguidas. Espera unos minutos e intenta de nuevo.' },
+    message: limitMessage('Hiciste muchas reservas seguidas. Espera unos minutos e intenta de nuevo.'),
   }),
   limiter({
     windowMs: 24 * 60 * 60 * 1000,
     limit: 25,
-    message: { error: 'Llegaste al máximo de reservas por hoy desde este internet. Escríbenos por WhatsApp y te ayudamos.' },
+    message: limitMessage('Llegaste al máximo de reservas por hoy desde este internet. Escríbenos por WhatsApp y te ayudamos.'),
   }),
 );
 
@@ -99,7 +108,19 @@ app.post(
   limiter({
     windowMs: 15 * 60 * 1000,
     limit: 10,
-    message: { error: 'Demasiados intentos seguidos. Espera unos minutos e intenta de nuevo.' },
+    message: limitMessage('Demasiados intentos seguidos. Espera unos minutos e intenta de nuevo.'),
+  }),
+);
+
+// Buscar un pase con código y WhatsApp: solo cuentan las búsquedas que no encuentran nada,
+// para que nadie pueda probar códigos al azar
+app.get(
+  '/api/reservations/:code',
+  limiter({
+    windowMs: 15 * 60 * 1000,
+    limit: 20,
+    skipSuccessfulRequests: true,
+    message: limitMessage('Demasiadas búsquedas de pases sin éxito. Espera unos minutos e intenta de nuevo.'),
   }),
 );
 
@@ -111,7 +132,7 @@ app.use(
     limit: 8,
     skipSuccessfulRequests: true,
     requestWasSuccessful: (req, res) => res.statusCode !== 401,
-    message: { error: 'Demasiados intentos con una contraseña incorrecta. Espera 15 minutos e intenta de nuevo.' },
+    message: limitMessage('Demasiados intentos con una contraseña incorrecta. Espera 15 minutos e intenta de nuevo.'),
   }),
 );
 
@@ -137,7 +158,7 @@ app.use('/api/admin', adminRouter);
 app.use('/api', publicRouter);
 
 app.use('/api', (req, res) => {
-  res.status(404).json({ error: 'Esa ruta no existe.' });
+  res.status(404).json({ error: translate('Esa ruta no existe.', requestLang(req)) });
 });
 
 // En producción el mismo servidor entrega la página ya construida
@@ -153,31 +174,33 @@ if (existsSync(clientDist)) {
 
 // eslint-disable-next-line no-unused-vars
 app.use((error, req, res, next) => {
+  const lang = requestLang(req);
+  const send = (status, message) => res.status(status).json({ error: translate(message, lang) });
   if (error instanceof ZodError) {
-    // Los mensajes propios están en español; los genéricos de zod (en inglés) se cambian por uno amable
+    // Los mensajes propios están en español (y se traducen); los genéricos de zod se cambian por uno amable
     const message = error.issues[0]?.message ?? '';
     const isGeneric = !message || /^(Invalid|Expected|Required|String|Number|Unrecognized)/.test(message);
-    const fallback = req.path.startsWith('/api/admin')
+    const fallback = req.originalUrl.startsWith('/api/admin')
       ? 'Revisa los datos e intenta de nuevo.'
       : 'Revisa los datos de tu reserva e intenta de nuevo.';
-    res.status(400).json({ error: isGeneric ? fallback : message });
+    send(400, isGeneric ? fallback : message);
     return;
   }
   if (error instanceof HttpError) {
-    res.status(error.status).json({ error: error.message });
+    send(error.status, error.messages ?? error.message);
     return;
   }
   if (error.type === 'entity.parse.failed') {
-    res.status(400).json({ error: 'No pudimos leer los datos enviados.' });
+    send(400, 'No pudimos leer los datos enviados.');
     return;
   }
   if (error.type === 'entity.too.large') {
-    res.status(413).json({ error: 'Los datos enviados son demasiado grandes.' });
+    send(413, 'Los datos enviados son demasiado grandes.');
     return;
   }
   // Solo el mensaje técnico, sin los datos de la persona
   console.error(`[${new Date().toISOString()}] ${req.method} ${req.path}:`, error.message);
-  res.status(500).json({ error: 'Algo falló en el servidor. Intenta de nuevo en un momento.' });
+  send(500, 'Algo falló en el servidor. Intenta de nuevo en un momento.');
 });
 
 const tokenProblem = adminTokenProblem();

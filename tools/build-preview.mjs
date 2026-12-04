@@ -56,7 +56,7 @@ if (appJs.includes('</script')) throw new Error('El código contiene </script>')
 const css = await readFile(path.join(root, 'client/src/styles.css'), 'utf8');
 
 const html = `<!DOCTYPE html>
-<html lang="es">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -85,7 +85,7 @@ ${css}
 <div id="root">
   <div class="boot hero">
     <h1 class="sign-title"><span class="sign-name">Tribu</span><span class="sign-sub">Fit Club</span></h1>
-    <p>Cargando…</p>
+    <p>Loading… / Cargando…</p>
   </div>
 </div>
 ${LIBS.map((url) => `<script src="${url}"></script>`).join('\n')}

@@ -1,11 +1,17 @@
 import { useInView } from 'framer-motion';
 import { useRef } from 'react';
+import { t } from '../lib/i18n.js';
 import { TribuMark } from './Logo.jsx';
 
-const PHRASES = ['Suda', 'Sonríe', 'Respira', 'Brinca', 'Pedalea', 'Suelta el estrés', 'Vuelve por más', 'Muévete con tu tribu'];
+const phrases = () =>
+  t(
+    ['Suda', 'Sonríe', 'Respira', 'Brinca', 'Pedalea', 'Suelta el estrés', 'Vuelve por más', 'Muévete con tu tribu'],
+    ['Sweat', 'Smile', 'Breathe', 'Jump', 'Ride', 'Let go of stress', 'Come back for more', 'Move with your tribe'],
+  );
 
 // Franja que corre despacio con frases para animarte a venir
 export default function Motivation() {
+  const PHRASES = phrases();
   const loop = [...PHRASES, ...PHRASES];
   const ref = useRef(null);
   const visible = useInView(ref, { amount: 0 });

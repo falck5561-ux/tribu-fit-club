@@ -13,6 +13,7 @@ import {
 } from '../auth.js';
 import { RELEASE_HOUR_OPTIONS, bookingSettings, releaseExpiredSoon, resetNow, saveBookingSettings } from '../booking.js';
 import { query, withTransaction } from '../db.js';
+import { bi } from '../i18n.js';
 import { HttpError, addDays, makeReservationCode, todayIn, weekdayOf } from '../utils.js';
 import { isoDate, reservationInput } from '../validation.js';
 
@@ -147,7 +148,7 @@ router.get('/reservations', async (req, res, next) => {
               s.id AS "slotId", s.weekday, COALESCE(s.capacity, d.capacity) AS capacity,
               COALESCE(s.coach, array_to_string(d.coaches, ', ')) AS coach,
               d.name AS discipline, d.slug AS "disciplineSlug",
-              f.name AS flavor,
+              f.name AS flavor, f.name_en AS "flavorEn", r.lang,
               r.created_at AS "createdAt",
               r.paid_reported_at AS "paidReportedAt",
               r.paid_confirmed_at AS "paidConfirmedAt",
@@ -417,9 +418,9 @@ router.post('/reservations', requireAdmin, async (req, res, next) => {
         const { rows } = await db.query(
           `INSERT INTO reservations
              (code, slot_id, class_date, full_name, phone, tea, flavor_id, status, accepted_policies_at,
-              paid_confirmed_at, confirmed_by)
+              paid_confirmed_at, confirmed_by, lang)
            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now(),
-                   CASE WHEN $9 THEN now() END, CASE WHEN $9 THEN $10::int END)
+                   CASE WHEN $9::boolean THEN now() END, CASE WHEN $9::boolean THEN $10::int END, $11)
            ON CONFLICT (code) DO NOTHING
            RETURNING id`,
           [
@@ -433,6 +434,7 @@ router.post('/reservations', requireAdmin, async (req, res, next) => {
             input.paid ? 'pagada' : 'pendiente',
             input.paid,
             req.staff.id,
+            input.lang ?? 'es',
           ],
         );
         if (rows.length) return rows[0];
@@ -447,7 +449,7 @@ router.post('/reservations', requireAdmin, async (req, res, next) => {
               to_char(r.class_date, 'YYYY-MM-DD') AS date, to_char(s.start_time, 'HH24:MI') AS time,
               s.id AS "slotId", s.weekday, COALESCE(s.capacity, d.capacity) AS capacity,
               COALESCE(s.coach, array_to_string(d.coaches, ', ')) AS coach,
-              d.name AS discipline, d.slug AS "disciplineSlug", f.name AS flavor,
+              d.name AS discipline, d.slug AS "disciplineSlug", f.name AS flavor, f.name_en AS "flavorEn", r.lang,
               r.created_at AS "createdAt", r.paid_reported_at AS "paidReportedAt",
               r.paid_confirmed_at AS "paidConfirmedAt", r.checked_in_at AS "checkedInAt",
               r.cancel_reason AS "cancelReason", r.updated_at AS "updatedAt", false AS "hasProof"
@@ -471,6 +473,12 @@ router.post('/reservations', requireAdmin, async (req, res, next) => {
 // ---------- Horarios, clases y ajustes de reservas (solo la administradora) ----------
 
 const DAY_NAMES = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+const DAY_NAMES_EN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const upcomingText = (count) =>
+  bi(
+    `${count} ${count === 1 ? 'reserva próxima' : 'reservas próximas'}`,
+    `${count} upcoming ${count === 1 ? 'booking' : 'bookings'}`,
+  );
 const hhmm = z
   .string()
   .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Escribe la hora como 18:30.');
@@ -512,7 +520,13 @@ async function scheduleData(db = { query }) {
 
 function slotConflict(error, weekday, time) {
   if (error.code === '23505' && error.constraint === 'class_slots_active_time') {
-    return new HttpError(409, `Ya hay otra clase el ${DAY_NAMES[weekday]} a las ${time}. Cambia la hora o pausa esa clase.`);
+    return new HttpError(
+      409,
+      bi(
+        `Ya hay otra clase el ${DAY_NAMES[weekday]} a las ${time}. Cambia la hora o pausa esa clase.`,
+        `There's already a class on ${DAY_NAMES_EN[weekday]} at ${time}. Change the time or pause that class.`,
+      ),
+    );
   }
   return error;
 }
@@ -608,10 +622,13 @@ router.patch('/slots/:id', requireAdmin, async (req, res, next) => {
 
       const moved = wanted.discipline !== slot.discipline || wanted.weekday !== slot.weekday || wanted.time !== slot.time;
       if (moved && slot.upcoming > 0) {
+        const count = upcomingText(slot.upcoming);
         throw new HttpError(
           409,
-          `Este horario tiene ${slot.upcoming} ${slot.upcoming === 1 ? 'reserva próxima' : 'reservas próximas'}. ` +
-            'Para no confundir a nadie, crea el horario nuevo y pausa este; cuando pasen esas clases lo puedes quitar.',
+          bi(
+            `Este horario tiene ${count.es}. Para no confundir a nadie, crea el horario nuevo y pausa este; cuando pasen esas clases lo puedes quitar.`,
+            `This time slot has ${count.en}. To avoid confusion, create the new slot and pause this one; once those classes pass you can remove it.`,
+          ),
         );
       }
 
@@ -656,9 +673,13 @@ router.delete('/slots/:id', requireAdmin, async (req, res, next) => {
       );
       if (!slot) throw new HttpError(404, 'Ese horario ya no existe.');
       if (slot.upcoming > 0) {
+        const count = upcomingText(slot.upcoming);
         throw new HttpError(
           409,
-          `Este horario tiene ${slot.upcoming} ${slot.upcoming === 1 ? 'reserva próxima' : 'reservas próximas'}. Páusalo para que nadie más reserve y quítalo cuando pasen.`,
+          bi(
+            `Este horario tiene ${count.es}. Páusalo para que nadie más reserve y quítalo cuando pasen.`,
+            `This time slot has ${count.en}. Pause it so nobody else books, and remove it once they pass.`,
+          ),
         );
       }
       if (slot.total > 0) {

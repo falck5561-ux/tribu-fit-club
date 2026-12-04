@@ -1,6 +1,7 @@
 import { motion, useInView } from 'framer-motion';
 import { useRef, useState } from 'react';
 import { DAY_NAMES, formatTime, sortByWeek } from '../lib/dates.js';
+import { pick, t } from '../lib/i18n.js';
 import { listNames } from '../lib/links.js';
 import { prefersReducedMotion } from '../lib/nav.js';
 import { RevealTitle } from './Effects.jsx';
@@ -39,13 +40,13 @@ function ClassCard({ discipline, slots, span = 2, onBook }) {
       </span>
 
       <div className="class-card-body">
-        <p className="class-card-kicker">{discipline.summary}</p>
+        <p className="class-card-kicker">{pick(discipline, 'summary')}</p>
         <h3 className="class-card-name" id={`clase-${discipline.slug}`}>
           {discipline.name}
         </h3>
-        <p className="class-card-desc">{discipline.description}</p>
+        <p className="class-card-desc">{pick(discipline, 'description')}</p>
 
-        <ul className="class-card-facts" aria-label={`Datos de ${discipline.name}`}>
+        <ul className="class-card-facts" aria-label={t(`Datos de ${discipline.name}`, `${discipline.name} details`)}>
           {mySlots.length ? (
             mySlots.map((slot) => (
               <li key={slot.id}>
@@ -53,18 +54,18 @@ function ClassCard({ discipline, slots, span = 2, onBook }) {
               </li>
             ))
           ) : (
-            <li>Horario muy pronto</li>
+            <li>{t('Horario muy pronto', 'Schedule coming soon')}</li>
           )}
-          {discipline.coaches?.length > 0 && <li>Con {listNames(discipline.coaches)}</li>}
-          <li>{discipline.capacity} lugares</li>
+          {discipline.coaches?.length > 0 && <li>{t(`Con ${listNames(discipline.coaches)}`, `With ${listNames(discipline.coaches)}`)}</li>}
+          <li>{t(`${discipline.capacity} lugares`, `${discipline.capacity} spots`)}</li>
         </ul>
 
         {mySlots[0] ? (
           <button type="button" className="button button-light" onClick={() => onBook({ slotId: mySlots[0].id })}>
-            Quiero mi lugar en {discipline.name}
+            {t(`Quiero mi lugar en ${discipline.name}`, `Save my spot in ${discipline.name}`)}
           </button>
         ) : (
-          <p className="class-card-soon">Estamos armando su horario. ¡Muy pronto la abrimos!</p>
+          <p className="class-card-soon">{t('Estamos armando su horario. ¡Muy pronto la abrimos!', "We're putting its schedule together. Opening very soon!")}</p>
         )}
       </div>
     </article>
@@ -109,9 +110,9 @@ export default function Disciplines({ disciplines, slots, onBook }) {
     <section className="band classes" id="clases" aria-labelledby="clases-titulo">
       <div className="wrap classes-head">
         <div>
-          <RevealTitle id="clases-titulo">¿Cómo quieres moverte hoy?</RevealTitle>
+          <RevealTitle id="clases-titulo">{t('¿Cómo quieres moverte hoy?', 'How do you want to move today?')}</RevealTitle>
           <p className="section-lead">
-            Cinco clases, una misma energía. Encuentra tu favorita, o tus favoritas.
+            {t('Cinco clases, una misma energía. Encuentra tu favorita, o tus favoritas.', 'Five classes, one energy. Find your favorite, or your favorites.')}
           </p>
         </div>
         <div className="carousel-controls">
@@ -120,7 +121,7 @@ export default function Disciplines({ disciplines, slots, onBook }) {
             className="icon-button"
             onClick={() => goTo(active - 1)}
             disabled={active === 0}
-            aria-label="Clase anterior"
+            aria-label={t('Clase anterior', 'Previous class')}
           >
             <BackIcon />
           </button>
@@ -129,7 +130,7 @@ export default function Disciplines({ disciplines, slots, onBook }) {
             className="icon-button"
             onClick={() => goTo(active + 1)}
             disabled={active === disciplines.length - 1}
-            aria-label="Siguiente clase"
+            aria-label={t('Siguiente clase', 'Next class')}
           >
             <ArrowIcon />
           </button>
@@ -142,7 +143,7 @@ export default function Disciplines({ disciplines, slots, onBook }) {
         onScroll={handleScroll}
         onKeyDown={handleKeyDown}
         tabIndex={0}
-        aria-label="Clases, usa las flechas para moverte"
+        aria-label={t('Clases, usa las flechas para moverte', 'Classes, use the arrow keys to move')}
         initial={{ opacity: 0, y: prefersReducedMotion() ? 0 : 28 }}
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true, amount: 0.12 }}
@@ -159,7 +160,7 @@ export default function Disciplines({ disciplines, slots, onBook }) {
         ))}
       </motion.div>
 
-      <div className="class-dots" role="group" aria-label="Elegir clase">
+      <div className="class-dots" role="group" aria-label={t('Elegir clase', 'Choose a class')}>
         {disciplines.map((discipline, index) => (
           <button
             key={discipline.slug}

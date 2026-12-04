@@ -1,3 +1,5 @@
+import { getLang } from './i18n.js';
+
 // Enlaces a WhatsApp, Instagram y mapas
 
 export function whatsappLink(number, text = '') {
@@ -53,8 +55,15 @@ export function formatPhone(number) {
   return raw;
 }
 
-/** ['Karina', 'Lina', 'Katia'] → 'Karina, Lina y Katia' */
-export function listNames(names = [], conjunction = 'y') {
+/** ['Karina', 'Lina', 'Katia'] → 'Karina, Lina y Katia' / 'Karina, Lina and Katia'. Con 'o': 'or'. */
+export function listNames(names = [], word = 'y') {
   if (names.length <= 1) return names[0] || '';
+  const conjunction = getLang() === 'en' ? (word === 'o' ? 'or' : 'and') : word;
   return `${names.slice(0, -1).join(', ')} ${conjunction} ${names[names.length - 1]}`;
+}
+
+/** Enlace directo al pase: quien lo abre solo escribe su WhatsApp para verlo */
+export function passLink(code) {
+  if (typeof window === 'undefined') return '';
+  return `${window.location.origin}${window.location.pathname}#pass/${code}`;
 }
