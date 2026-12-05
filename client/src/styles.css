@@ -5488,3 +5488,254 @@ h2 {
     transform-origin: 50% 80%;
   }
 }
+
+/* ---------- Horario en el teléfono: tira de fechas + clases del día ---------- */
+
+.day-view { margin-top: clamp(22px, 4vw, 32px); }
+@media (min-width: 1024px) {
+  .day-view { display: none; }
+}
+@media (max-width: 1023px) {
+  .agenda { display: none; }
+}
+
+.day-strip {
+  display: flex;
+  gap: 6px;
+  margin: 0 calc(var(--pad) * -1);
+  padding: 4px var(--pad) 10px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+.day-strip::-webkit-scrollbar { display: none; }
+.day-strip { position: relative; isolation: isolate; }
+
+.day-chip {
+  display: grid;
+  flex: none;
+  justify-items: center;
+  gap: 2px;
+  width: 58px;
+  padding: 10px 0 9px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+  scroll-snap-align: center;
+  transition: color 0.25s ease 0.06s, border-color 0.2s ease, opacity 0.2s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.day-chip:active { transform: scale(0.95); }
+.day-chip.is-rest { opacity: 0.55; }
+.day-chip-name {
+  font-size: 12.5px;
+  font-weight: 700;
+  opacity: 0.75;
+}
+.day-chip-num { font: 800 26px / 1 var(--display); }
+.day-chip-dots {
+  display: flex;
+  gap: 3px;
+  height: 6px;
+}
+.day-chip-dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--tone);
+}
+.day-chip.is-selected {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--accent-ink);
+  opacity: 1;
+}
+.day-strip.has-glide .day-chip.is-selected { background: transparent; }
+.day-chip.is-selected .day-chip-name { opacity: 1; }
+.day-chip.is-selected .day-chip-dots i { box-shadow: 0 0 0 1.5px var(--accent); }
+
+.day-panel { margin-top: 14px; }
+.day-panel-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 12px;
+  font: 800 26px / 1.1 var(--display);
+}
+.day-panel-head .agenda-today {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font: 800 12.5px var(--sans);
+}
+.day-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.day-empty {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  padding: 22px 20px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 20px;
+  color: var(--ink-soft);
+}
+.day-empty p { margin: 0; font-size: 16px; }
+.day-next-link {
+  margin-top: 12px;
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  color: var(--brass);
+  font: 700 15px var(--sans);
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.agenda-spots.is-done { color: var(--ink-soft); }
+
+@media (prefers-reduced-motion: reduce) {
+  .day-chip { transition: none; }
+}
+
+/* Tarjetas de clase más limpias: horario en una línea, sin pastillas */
+.class-card-meta {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 20px;
+  padding: 0;
+  list-style: none;
+}
+.class-card-meta li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 15.5px;
+  font-weight: 700;
+}
+.class-card-meta li svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--tone-hi);
+}
+.class-card-meta li.is-soft {
+  padding-left: 25px;
+  color: rgba(255, 244, 232, 0.72);
+  font-size: 14.5px;
+  font-weight: 600;
+}
+.class-card-badge {
+  justify-self: start;
+  align-self: flex-start;
+  margin: 0 0 16px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: var(--tone);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 800;
+}
+@media (max-width: 760px) {
+  .class-card-desc {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+  }
+}
+.nowrap { white-space: nowrap; }
+
+/* ---------- Pase como boleto de cartera ---------- */
+
+.pass { isolation: isolate; }
+.pass-art {
+  position: absolute;
+  top: -8px;
+  right: -18px;
+  z-index: -1;
+  color: var(--tone-hi);
+  opacity: 0.22;
+  pointer-events: none;
+}
+/* Un brillo que cruza el pase una vez, como un boleto nuevo */
+.pass-sheen {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.16) 48%, transparent 60%);
+  transform: translateX(-120%);
+  animation: pass-sheen 1.6s cubic-bezier(0.2, 0.7, 0.2, 1) 0.35s forwards;
+  pointer-events: none;
+}
+@keyframes pass-sheen { to { transform: translateX(120%); } }
+
+.pass-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.pass-brand span {
+  display: grid;
+  color: #fff4e8;
+  font: 400 17px / 1.05 var(--brand);
+  letter-spacing: 0.06em;
+}
+.pass-brand small {
+  color: rgba(255, 244, 232, 0.65);
+  font: 600 12px var(--sans);
+  letter-spacing: 0;
+}
+.pass-head .pass-status {
+  flex: none;
+  margin: 0;
+}
+.pass-name {
+  font-size: clamp(46px, 13vw, 58px);
+  line-height: 0.92;
+}
+.pass-when { font-size: 17.5px; }
+.pass-code-hint {
+  color: rgba(255, 244, 232, 0.62);
+  font-size: 12.5px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pass-sheen { display: none; }
+}
+
+/* ---------- Panel con la identidad de Tribu: encabezado azul con la línea neón ---------- */
+
+.admin-head {
+  --ink: var(--on-wall);
+  --ink-soft: var(--on-wall-soft);
+  --line: rgba(255, 238, 222, 0.16);
+  --line-strong: rgba(255, 238, 222, 0.3);
+  --hover: rgba(255, 255, 255, 0.08);
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  border-bottom: 0;
+  background: var(--wall);
+  color: var(--on-wall);
+  box-shadow: 0 1px 0 rgba(255, 122, 31, 0.55), 0 8px 24px -14px rgba(255, 122, 31, 0.5);
+}
+.admin-head .wordmark-mark { color: var(--champagne); }
+.admin-head .wordmark,
+.admin-head .admin-back { color: var(--on-wall); }
+.admin-head .button-ghost {
+  --b-ink: var(--on-wall);
+  border-color: var(--line-strong);
+  color: var(--on-wall);
+}
+.admin-main h1 { font-weight: 800; letter-spacing: 0.005em; }
+.admin-main h2 { font-family: var(--display); font-weight: 800; }

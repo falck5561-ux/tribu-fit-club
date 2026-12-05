@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 import { formatDateLong, formatTime } from '../lib/dates.js';
 import { t } from '../lib/i18n.js';
 import { directionsLink, splitAddress } from '../lib/links.js';
-import { PinIcon } from './Icons.jsx';
+import { DisciplineIcon, PinIcon } from './Icons.jsx';
 import { TribuMark } from './Logo.jsx';
 
 /** Código QR dibujado como SVG (nítido a cualquier tamaño) */
@@ -36,11 +36,21 @@ export default function ReservationPass({ reservation, person, qrText, slug, pla
   const tea = reservation.tea === 'frio' ? t('Frío', 'Iced') : t('Caliente', 'Hot');
   return (
     <article className={`pass tone-${slug}`} aria-label={t(`Pase de ${reservation.discipline}`, `${reservation.discipline} pass`)}>
+      <span className="pass-art" aria-hidden="true">
+        {slug && <DisciplineIcon slug={slug} size={170} strokeWidth={1.2} />}
+      </span>
+      <span className="pass-sheen" aria-hidden="true" />
       <div className="pass-top">
-        <p className="pass-brand">
-          <TribuMark className="pass-mark" />
-          {t('Pase de clase', 'Class pass')}
-        </p>
+        <div className="pass-head">
+          <p className="pass-brand">
+            <TribuMark className="pass-mark" />
+            <span>
+              Tribu Fit Club
+              <small>{t('Pase de clase', 'Class pass')}</small>
+            </span>
+          </p>
+          {status && <span className="pass-status">{status}</span>}
+        </div>
         <p className="pass-name">{reservation.discipline}</p>
         <p className="pass-when">
           {formatDateLong(reservation.date)}
@@ -87,7 +97,7 @@ export default function ReservationPass({ reservation, person, qrText, slug, pla
         <div className="pass-code">
           <span>{t('Tu código', 'Your code')}</span>
           <strong>{reservation.code}</strong>
-          <span className="pass-status">{status}</span>
+          <span className="pass-code-hint">{t('Muéstralo al llegar', 'Show it when you arrive')}</span>
         </div>
       </div>
     </article>

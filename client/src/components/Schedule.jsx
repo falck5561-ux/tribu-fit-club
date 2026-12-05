@@ -1,10 +1,24 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { useEffect, useMemo, useState } from 'react';
-import { DAY_NAMES, WEEK_ORDER, formatDateLong, formatDayMonth, splitTime, studioInstant, todayISO, upcomingDates } from '../lib/dates.js';
-import { t } from '../lib/i18n.js';
+import {
+  DAY_NAMES,
+  WEEK_ORDER,
+  addDaysISO,
+  formatDateLong,
+  formatDayMonth,
+  nowHHMM,
+  parseISO,
+  splitTime,
+  studioInstant,
+  todayISO,
+  upcomingDates,
+} from '../lib/dates.js';
+import { localized, t } from '../lib/i18n.js';
 import { spotsLeft } from '../lib/hooks.js';
 import { listNames } from '../lib/links.js';
 import ClassFilter from './ClassFilter.jsx';
+import { useGlide } from './Glide.jsx';
+import { relativeDay } from '../lib/schedule.js';
 import { RevealTitle } from './Effects.jsx';
 import { DisciplineIcon } from './Icons.jsx';
 
@@ -109,15 +123,16 @@ function windowText(days) {
   return days === 1 ? t('1 día', '1 day') : t(`${days} días`, `${days} days`);
 }
 
-function AgendaCard({ slot, discipline, taken, windowDays, onBook }) {
-  const [date] = upcomingDates(slot, windowDays, 1);
+function AgendaCard({ slot, discipline, taken, windowDays, onBook, date: fixedDate, finished = false }) {
+  const [nextDate] = fixedDate ? [fixedDate] : upcomingDates(slot, windowDays, 1);
+  const date = finished ? null : nextDate;
   const left = date ? spotsLeft(slot, date, taken) : 0;
   const { time, period } = splitTime(slot.time);
   const coaches = slot.coach ? [slot.coach] : discipline?.coaches ?? [];
-  const tone = left === 0 ? 'is-full' : left <= 3 ? 'is-low' : '';
+  const tone = finished ? 'is-done' : left === 0 ? 'is-full' : left <= 3 ? 'is-low' : '';
 
   return (
-    <li className={`agenda-card tone-${slot.discipline} ${left === 0 ? 'is-closed' : ''}`}>
+    <li className={`agenda-card tone-${slot.discipline} ${left === 0 || finished ? 'is-closed' : ''}`}>
       <p className="agenda-time">
         {time}
         <span>{period}</span>
@@ -136,7 +151,9 @@ function AgendaCard({ slot, discipline, taken, windowDays, onBook }) {
             {slot.duration > 0 && `${slot.duration} min`}
           </p>
         )}
-        <p className={`agenda-spots ${tone}`}>{date ? spotsLabel(left) : t('Sin fechas abiertas', 'No open dates')}</p>
+        <p className={`agenda-spots ${tone}`}>
+          {finished ? t('Esta clase ya terminó', 'This class is over') : date ? spotsLabel(left) : t('Sin fechas abiertas', 'No open dates')}
+        </p>
       </div>
       <button
         type="button"
@@ -148,9 +165,120 @@ function AgendaCard({ slot, discipline, taken, windowDays, onBook }) {
           `Book ${discipline?.name} on ${DAY_NAMES[slot.weekday]} at ${time} ${period}`,
         )}
       >
-        {left === 0 && date ? t('Llena', 'Full') : t('Reservar', 'Book')}
+        {finished ? t('Terminó', 'Over') : left === 0 && date ? t('Llena', 'Full') : t('Reservar', 'Book')}
       </button>
     </li>
+  );
+}
+
+const SHORT_DAYS = localized(['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'], ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']);
+const capitalize = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/**
+ * En el teléfono: una tira con las fechas que se pueden reservar ("Hoy", "Sáb 5"…) y,
+ * abajo, las clases de ese día con sus lugares reales (o si ya terminaron).
+ */
+function DayView({ slots, disciplines, taken, windowDays, onBook, filterName }) {
+  const today = todayISO();
+  const now = nowHHMM();
+  const days = useMemo(
+    () =>
+      Array.from({ length: windowDays + 1 }, (_, index) => {
+        const date = addDaysISO(today, index);
+        const weekday = parseISO(date).getDay();
+        const classes = slots
+          .filter((slot) => slot.weekday === weekday)
+          .sort((a, b) => a.time.localeCompare(b.time))
+          .map((slot) => ({ slot, finished: index === 0 && slot.time <= now }));
+        return { date, weekday, index, classes, open: classes.some((item) => !item.finished) };
+      }),
+    [slots, windowDays, today, now],
+  );
+  const firstOpen = days.find((day) => day.open)?.date ?? today;
+  const [picked, setPicked] = useState(firstOpen);
+  // Si cambia el filtro y el día elegido se queda sin clases, salta al primero que sí tenga
+  useEffect(() => {
+    setPicked((current) => (days.some((day) => day.date === current && day.classes.length) ? current : firstOpen));
+  }, [days, firstOpen]);
+
+  const day = days.find((item) => item.date === picked) ?? days[0];
+  const nextWithClasses = days.find((item) => item.index > day.index && item.open);
+  const glide = useGlide(picked, { target: '.day-chip.is-selected', watch: days.length });
+
+  function choose(date, element) {
+    setPicked(date);
+    element?.scrollIntoView?.({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+  }
+
+  return (
+    <div className="day-view">
+      <div className="day-strip" ref={glide.trackRef} role="group" aria-label={t('Elegir día', 'Choose a day')}>
+        {glide.element}
+        {days.map((item) => (
+          <button
+            key={item.date}
+            type="button"
+            className={`day-chip ${item.date === picked ? 'is-selected' : ''} ${item.classes.length ? '' : 'is-rest'}`}
+            aria-pressed={item.date === picked}
+            aria-label={`${capitalize(formatDateLong(item.date))}: ${
+              item.classes.length
+                ? t(`${item.classes.length} ${item.classes.length === 1 ? 'clase' : 'clases'}`, `${item.classes.length} ${item.classes.length === 1 ? 'class' : 'classes'}`)
+                : t('sin clases', 'no classes')
+            }`}
+            onClick={(event) => choose(item.date, event.currentTarget)}
+          >
+            <span className="day-chip-name">{item.index === 0 ? t('Hoy', 'Today') : SHORT_DAYS[item.weekday]}</span>
+            <span className="day-chip-num">{Number(item.date.slice(8))}</span>
+            <span className="day-chip-dots" aria-hidden="true">
+              {item.classes.slice(0, 3).map(({ slot }) => (
+                <i key={slot.id} className={`tone-${slot.discipline}`} />
+              ))}
+            </span>
+          </button>
+        ))}
+      </div>
+
+      <section key={`${day.date}|${filterName ?? ''}`} className="day-panel reveal-in" aria-live="polite">
+        <h3 className="day-panel-head">
+          {day.index === 0 && <span className="agenda-today">{t('Hoy', 'Today')}</span>}
+          {capitalize(formatDateLong(day.date))}
+        </h3>
+        {day.classes.length ? (
+          <ul className="day-list">
+            {day.classes.map(({ slot, finished }) => (
+              <AgendaCard
+                key={slot.id}
+                slot={slot}
+                discipline={disciplines.find((d) => d.slug === slot.discipline)}
+                taken={taken}
+                windowDays={windowDays}
+                onBook={onBook}
+                date={day.date}
+                finished={finished}
+              />
+            ))}
+          </ul>
+        ) : (
+          <div className="day-empty">
+            <p>
+              {filterName
+                ? t(`Este día no hay ${filterName}.`, `No ${filterName} this day.`)
+                : t('Este día descansamos.', "We're resting this day.")}
+            </p>
+            {nextWithClasses && (
+              <button type="button" className="button button-outline button-small" onClick={() => choose(nextWithClasses.date)}>
+                {t(`Ver ${relativeDay(nextWithClasses.date, { lower: true })}`, `See ${relativeDay(nextWithClasses.date, { lower: true })}`)}
+              </button>
+            )}
+          </div>
+        )}
+        {day.classes.length > 0 && !day.open && nextWithClasses && (
+          <button type="button" className="day-next-link" onClick={() => choose(nextWithClasses.date)}>
+            {t(`Las clases de hoy ya terminaron. Ver ${relativeDay(nextWithClasses.date, { lower: true })}`, `Today's classes are over. See ${relativeDay(nextWithClasses.date, { lower: true })}`)}
+          </button>
+        )}
+      </section>
+    </div>
   );
 }
 
@@ -204,6 +332,15 @@ export default function Schedule({ slots: allSlots, disciplines, taken, windowDa
           value={only}
           onChange={setOnly}
           label={t('Ver el horario de una clase', 'Show the schedule for one class')}
+        />
+
+        <DayView
+          slots={slots}
+          disciplines={disciplines}
+          taken={taken}
+          windowDays={windowDays}
+          onBook={onBook}
+          filterName={only ? disciplines.find((d) => d.slug === only)?.name : null}
         />
 
         <motion.div

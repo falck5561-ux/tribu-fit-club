@@ -1,12 +1,12 @@
 import { motion, useInView } from 'framer-motion';
-import { useRef, useState } from 'react';
-import { DAY_NAMES, formatTime, sortByWeek } from '../lib/dates.js';
+import { Fragment, useRef, useState } from 'react';
+import { formatTime, sortByWeek } from '../lib/dates.js';
 import { pick, t } from '../lib/i18n.js';
 import { listNames } from '../lib/links.js';
-import { relativeDay, spotsText, upcomingClasses } from '../lib/schedule.js';
+import { relativeDay, spotsText, upcomingClasses, weeklyTimeGroups } from '../lib/schedule.js';
 import { prefersReducedMotion } from '../lib/nav.js';
 import { RevealTitle } from './Effects.jsx';
-import { ArrowIcon, BackIcon, DisciplineIcon } from './Icons.jsx';
+import { ArrowIcon, BackIcon, ClockIcon, DisciplineIcon } from './Icons.jsx';
 
 // En computadora la rejilla tiene 6 columnas: filas de 3 tarjetas y, si sobran, filas de 2 tarjetas anchas
 function desktopSpan(index, total) {
@@ -51,19 +51,30 @@ function ClassCard({ discipline, slots, span = 2, onBook, taken, windowDays }) {
         </h3>
         <p className="class-card-desc">{pick(discipline, 'description')}</p>
 
-        <ul className="class-card-facts" aria-label={t(`Datos de ${discipline.name}`, `${discipline.name} details`)}>
-          {mySlots.length ? (
-            mySlots.map((slot) => (
-              <li key={slot.id}>
-                {DAY_NAMES[slot.weekday]} {formatTime(slot.time)}
+        {mySlots.length ? (
+          <ul className="class-card-meta" aria-label={t(`Datos de ${discipline.name}`, `${discipline.name} details`)}>
+            <li>
+              <ClockIcon size={17} />
+              <span>
+                {weeklyTimeGroups(mySlots).map((group, index) => (
+                  <Fragment key={group}>
+                    {index > 0 && ' · '}
+                    <span className="nowrap">{group}</span>
+                  </Fragment>
+                ))}
+              </span>
+            </li>
+            {(discipline.coaches?.length > 0 || duration > 0) && (
+              <li className="is-soft">
+                {discipline.coaches?.length > 0 && t(`Con ${listNames(discipline.coaches)}`, `With ${listNames(discipline.coaches)}`)}
+                {discipline.coaches?.length > 0 && duration > 0 && ' · '}
+                {duration > 0 && `${duration} min`}
               </li>
-            ))
-          ) : (
-            <li className="is-soon">{t('Próximamente', 'Coming soon')}</li>
-          )}
-          {discipline.coaches?.length > 0 && <li>{t(`Con ${listNames(discipline.coaches)}`, `With ${listNames(discipline.coaches)}`)}</li>}
-          {duration > 0 && <li>{t(`${duration} min`, `${duration} min`)}</li>}
-        </ul>
+            )}
+          </ul>
+        ) : (
+          <p className="class-card-badge">{t('Próximamente', 'Coming soon')}</p>
+        )}
 
         {next && (
           <p className={`class-card-next ${next.left === 0 ? 'is-full' : next.left <= 3 ? 'is-low' : ''}`}>
