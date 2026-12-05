@@ -1,4 +1,3 @@
-import { AnimatePresence, motion } from 'framer-motion';
 import { useEffect, useState } from 'react';
 import { formatDateShort, formatTime } from '../lib/dates.js';
 import { t } from '../lib/i18n.js';
@@ -21,28 +20,27 @@ export default function StickyCta({ price = 20, hidden, onBook, passes = [], now
 
   useEffect(() => {
     const onScroll = () => {
-      const hero = document.getElementById('inicio');
+      // Aparece cuando el botón grande de "Reservar" del inicio ya no se ve
+      const heroButton = document.querySelector('.hero-book');
       const final = document.getElementById('final');
-      const pastHero = hero ? window.scrollY > hero.offsetHeight * 0.75 : window.scrollY > 400;
+      const pastHero = heroButton ? heroButton.getBoundingClientRect().bottom < 0 : window.scrollY > 400;
       const atFinal = final ? final.getBoundingClientRect().top < window.innerHeight * 0.9 : false;
       setShow(pastHero && !atFinal);
     };
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
+    window.addEventListener('resize', onScroll);
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+    };
   }, []);
 
   const due = next?.result.status === 'pendiente';
+  const visible = show && !hidden;
+  // Siempre está en la página; entra y sale deslizándose con CSS (sin que nada se quede a medias)
   return (
-    <AnimatePresence>
-      {show && !hidden && (
-        <motion.div
-          className="sticky-cta"
-          initial={{ y: 120 }}
-          animate={{ y: 0 }}
-          exit={{ y: 120 }}
-          transition={{ type: 'spring', stiffness: 260, damping: 28 }}
-        >
+    <div className={`sticky-cta ${visible ? 'is-shown' : ''}`} aria-hidden={!visible} inert={visible ? undefined : ''}>
           {next ? (
             <button type="button" className={`sticky-pass ${due ? 'is-due' : ''}`} onClick={onOpenPass}>
               <TicketIcon size={20} />
@@ -60,8 +58,6 @@ export default function StickyCta({ price = 20, hidden, onBook, passes = [], now
           <button type="button" className="button button-light" onClick={() => onBook()}>
             {t('Reservar', 'Book')}
           </button>
-        </motion.div>
-      )}
-    </AnimatePresence>
+    </div>
   );
 }

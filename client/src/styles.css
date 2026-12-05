@@ -5118,3 +5118,373 @@ h2 {
     letter-spacing: 0.01em;
   }
 }
+
+/* ==========================================================
+   Inicio v10: precio claro, próxima clase real y, en el
+   teléfono, el video del club de fondo desde el primer vistazo
+   ========================================================== */
+
+/* Entrada con CSS (ligera y sin riesgo de que algo se quede oculto) */
+.hero-in { animation: hero-rise 0.65s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; animation-delay: var(--d, 0s); }
+.hero-drop { animation: hero-drop 0.9s cubic-bezier(0.34, 1.4, 0.5, 1) backwards; animation-delay: var(--d, 0s); }
+@keyframes hero-rise { from { opacity: 0; transform: translateY(22px); } }
+@keyframes hero-drop { from { opacity: 0; transform: translateY(-44px) rotate(calc(var(--r, 0deg) * 3)); } }
+.hero.is-still .hero-in,
+.hero.is-still .hero-drop { animation: none; }
+
+.hero-shot-main { --r: 2.5deg; transform: rotate(var(--r)); }
+.hero-shot-side { --r: -4deg; transform: rotate(var(--r)); }
+.hero-sticker { --r: 8deg; transform: rotate(var(--r)); }
+
+/* $20 la clase + qué incluye */
+.hero-price {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  margin: 2px 0 0;
+  color: var(--on-wall);
+}
+.hero-price strong {
+  color: var(--neon);
+  font: 800 clamp(46px, 5vw, 60px) / 0.85 var(--display);
+  text-shadow: 0 0 28px rgba(255, 122, 31, 0.45);
+}
+.hero-price span {
+  display: grid;
+  gap: 2px;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+.hero-price small {
+  color: var(--on-wall-soft);
+  font-size: 14.5px;
+  font-weight: 600;
+}
+
+/* Próxima clase real: tocarla abre la reserva con esa fecha */
+.hero-next {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  width: min(100%, 460px);
+  padding: 12px 16px 12px 12px;
+  border: 1px solid rgba(255, 238, 222, 0.18);
+  border-radius: 20px;
+  background: linear-gradient(120deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.03));
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  color: var(--on-wall);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.2s ease, transform 0.2s ease, background-color 0.2s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.hero-next:hover:not(:disabled) { border-color: var(--tone-hi); }
+.hero-next:active:not(:disabled) { transform: scale(0.98); }
+.hero-next:disabled { cursor: default; opacity: 0.7; }
+.hero-next-icon {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  background: var(--tone);
+  color: #fff;
+  box-shadow: 0 10px 24px -10px var(--tone);
+}
+.hero-next-text {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+.hero-next-text small {
+  color: var(--on-wall-soft);
+  font-size: 13px;
+  font-weight: 600;
+}
+.hero-next-text strong {
+  overflow: hidden;
+  font-size: 16.5px;
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hero-next-text span {
+  color: var(--tone-hi);
+  font-size: 13.5px;
+  font-weight: 700;
+}
+.hero-next-text span.is-low { color: #ffd166; }
+.hero-next-arrow {
+  color: var(--on-wall-soft);
+  transition: transform 0.2s ease;
+}
+.hero-next:hover .hero-next-arrow { transform: translateX(3px); }
+
+@keyframes hero-zoom { from { opacity: 0; transform: scale(1.08); } }
+
+@media (max-width: 360px) {
+  .hero-actions { grid-template-columns: 1fr; }
+  .hero-price span { font-size: 15.5px; }
+  .hero-price small { font-size: 13px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-in,
+  .hero-drop { animation: none; }
+}
+
+/* Barra de reservar: entra deslizándose desde abajo cuando el botón del inicio ya no se ve */
+.sticky-cta {
+  transform: translateY(calc(100% + 24px + env(safe-area-inset-bottom)));
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    transform 0.45s cubic-bezier(0.34, 1.25, 0.5, 1),
+    opacity 0.25s ease,
+    visibility 0s linear 0.45s;
+}
+.sticky-cta.is-shown {
+  transform: none;
+  opacity: 1;
+  visibility: visible;
+  transition:
+    transform 0.45s cubic-bezier(0.34, 1.25, 0.5, 1),
+    opacity 0.25s ease,
+    visibility 0s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sticky-cta,
+  .sticky-cta.is-shown { transition: none; }
+}
+
+/* El nombre de la marca nunca se parte en dos renglones */
+.nav-brand .wordmark,
+.wordmark { white-space: nowrap; }
+@media (max-width: 350px) {
+  .nav-brand .wordmark { transform: scale(0.88); transform-origin: left center; }
+}
+/* Precio y próxima clase: juntos en una fila en computadora, uno bajo otro en el teléfono */
+.hero-offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 26px;
+  width: 100%;
+}
+.hero-offer .hero-next { flex: 1 1 300px; }
+@media (min-width: 961px) {
+  .hero-title {
+    max-width: 12em;
+    font-size: clamp(64px, 7.2vw, 118px);
+  }
+  .hero-copy { gap: 16px; }
+}
+@media (max-width: 760px) {
+  .hero-offer {
+    display: grid;
+    gap: 12px;
+  }
+}
+
+/* Tarjetas de clase: la próxima fecha real y sus lugares */
+.class-card-next {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 2px 10px;
+  margin: -6px 0 20px;
+  padding: 12px 14px;
+  border-left: 3px solid var(--tone-hi);
+  border-radius: 4px 14px 14px 4px;
+  background: rgba(255, 255, 255, 0.07);
+}
+.class-card-next span {
+  color: color-mix(in srgb, var(--tone-hi) 70%, #fff);
+  font-size: 13px;
+  font-weight: 700;
+}
+.class-card-next strong { font-size: 16px; }
+.class-card-next em {
+  grid-column: 2;
+  color: rgba(255, 244, 232, 0.78);
+  font-size: 13.5px;
+  font-style: normal;
+  font-weight: 600;
+}
+.class-card-next.is-low em { color: #ffd166; }
+.class-card-next.is-full em { color: #ff8fa8; }
+.class-card-facts li.is-soon {
+  border-color: transparent;
+  background: var(--tone);
+  color: #fff;
+}
+
+/* Horario: el día de hoy resaltado */
+.agenda-day.is-today .agenda-day-head { border-bottom-color: var(--accent); }
+.agenda-day-head small.agenda-today {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font: 800 12.5px var(--sans);
+}
+
+/* Reserva, paso de bebidas: queda claro que vienen incluidas */
+.drinks-included {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 18px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--pilates) 14%, transparent);
+  color: var(--ink);
+  font-size: 14.5px;
+  font-weight: 700;
+}
+.drinks-included svg {
+  flex: none;
+  color: var(--pilates);
+}
+
+/* ==========================================================
+   Inicio v11: la foto del grupo (nítida) manda; el video va
+   chico y solo en pantallas grandes
+   ========================================================== */
+
+.hero-shot-main .hero-shot-media { object-position: 50% 62%; }
+.hero-photo-classes { display: none; }
+
+@media (max-width: 760px) {
+  .hero {
+    padding-top: calc(var(--nav-h) + 12px);
+    padding-bottom: max(30px, env(safe-area-inset-bottom));
+  }
+  .hero-inner { gap: 22px; }
+
+  /* Foto arriba, en una tarjeta con borde neón */
+  .hero-media {
+    order: -1;
+    height: clamp(230px, 40svh, 380px);
+  }
+  .hero-shot-main {
+    --r: 0deg;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border-radius: 28px;
+    animation-name: hero-zoom;
+    animation-duration: 0.9s;
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
+    animation-delay: 0s;
+  }
+  .hero-shot-main .hero-shot-media { object-position: 50% 68%; }
+  .hero-shot-main::after {
+    content: '';
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    height: 42%;
+    background: linear-gradient(180deg, transparent, rgba(14, 20, 53, 0.82));
+    pointer-events: none;
+  }
+  .hero-shot-side { display: none; }
+
+  /* Las clases van sobre la foto, en una fila */
+  .hero-photo-classes {
+    position: absolute;
+    right: 0;
+    bottom: 12px;
+    left: 0;
+    z-index: 1;
+    display: flex;
+    gap: 6px;
+    margin: 0;
+    padding: 0 12px;
+    overflow-x: auto;
+    list-style: none;
+    scrollbar-width: none;
+  }
+  .hero-photo-classes::-webkit-scrollbar { display: none; }
+  .hero-photo-classes li {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 11px 6px 8px;
+    border-radius: 999px;
+    background: rgba(14, 20, 53, 0.72);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+    color: var(--tone-hi);
+    font-size: 13px;
+    font-weight: 700;
+  }
+  .hero-copy > .hero-classes { display: none; }
+
+  /* Estampa del precio en la esquina de la foto */
+  .hero-sticker {
+    --r: 8deg;
+    top: -12px;
+    right: 8px;
+    left: auto;
+    z-index: 2;
+    width: 98px;
+  }
+  .hero-sticker strong { font-size: 40px; }
+  .hero-sticker span { font-size: 11.5px; }
+
+  /* Menos texto: el precio ya está en la estampa (se sigue leyendo en lector de pantalla) */
+  .hero-lead { display: none; }
+  .hero-price {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .hero-copy { gap: 16px; }
+  .hero-title { font-size: clamp(46px, 13.6vw, 62px); }
+  .hero-offer { display: grid; gap: 0; }
+  .hero-next { width: 100%; }
+  .hero-next-text strong {
+    overflow: visible;
+    white-space: normal;
+  }
+  .hero-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    width: 100%;
+    gap: 10px;
+    margin-top: 0;
+  }
+  .hero-actions .button {
+    min-width: 0;
+    padding-inline: 12px;
+    font-size: 16px;
+  }
+  .hero-links { gap: 0 18px; }
+}
+@media (max-width: 760px) and (max-height: 700px) {
+  .hero-media { height: clamp(190px, 33svh, 260px); }
+  .hero-inner { gap: 18px; }
+  .hero-copy { gap: 12px; }
+  .hero-title { font-size: clamp(42px, 12.4vw, 52px); }
+}
+@media (max-width: 360px) {
+  .hero-actions { grid-template-columns: 1fr; }
+}
+/* En pantallas grandes el marco es alto y angosto: acercamos la foto a la gente, no al techo */
+@media (min-width: 761px) {
+  .hero-shot-main .hero-shot-media {
+    transform: scale(1.3);
+    transform-origin: 50% 80%;
+  }
+}

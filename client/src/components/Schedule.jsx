@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { useEffect, useMemo, useState } from 'react';
-import { DAY_NAMES, WEEK_ORDER, formatDateLong, formatDayMonth, parseISO, splitTime, upcomingDates } from '../lib/dates.js';
+import { DAY_NAMES, WEEK_ORDER, formatDateLong, formatDayMonth, splitTime, studioInstant, todayISO, upcomingDates } from '../lib/dates.js';
 import { t } from '../lib/i18n.js';
 import { spotsLeft } from '../lib/hooks.js';
 import { listNames } from '../lib/links.js';
@@ -17,12 +17,8 @@ function useNow(intervalMs = 30000) {
   return now;
 }
 
-function startOf(date, time) {
-  const day = parseISO(date);
-  const [h, m] = time.split(':').map(Number);
-  day.setHours(h, m, 0, 0);
-  return day;
-}
+// La hora de inicio en Denver: la cuenta regresiva es la misma desde cualquier teléfono
+const startOf = (date, time) => studioInstant(date, time);
 
 function spotsLabel(left) {
   if (left === 0) return t('Clase llena', 'Class full');
@@ -133,7 +129,13 @@ function AgendaCard({ slot, discipline, taken, windowDays, onBook }) {
             {discipline?.name}
           </span>
         </p>
-        {coaches.length > 0 && <p className="agenda-coach">{t(`con ${listNames(coaches, 'o')}`, `with ${listNames(coaches, 'o')}`)}</p>}
+        {(coaches.length > 0 || slot.duration > 0) && (
+          <p className="agenda-coach">
+            {coaches.length > 0 && t(`con ${listNames(coaches, 'o')}`, `with ${listNames(coaches, 'o')}`)}
+            {coaches.length > 0 && slot.duration > 0 && ', '}
+            {slot.duration > 0 && `${slot.duration} min`}
+          </p>
+        )}
         <p className={`agenda-spots ${tone}`}>{date ? spotsLabel(left) : t('Sin fechas abiertas', 'No open dates')}</p>
       </div>
       <button
@@ -167,6 +169,7 @@ export default function Schedule({ slots: allSlots, disciplines, taken, windowDa
     return options.find((option) => spotsLeft(option.slot, option.date, taken) > 0) ?? options[0] ?? null;
   }, [slots, windowDays, taken]);
 
+  const today = todayISO();
   // Semana de lunes a domingo; en computadora cada día es una columna
   const week = useMemo(
     () =>
@@ -211,10 +214,14 @@ export default function Schedule({ slots: allSlots, disciplines, taken, windowDa
           transition={{ duration: 0.6, ease: [0.2, 0.7, 0.2, 1] }}
         >
           {week.map(({ day, slots: daySlots, date }) => (
-            <section key={day} className={`agenda-day ${daySlots.length ? '' : 'is-empty'}`} aria-label={DAY_NAMES[day]}>
+            <section
+              key={day}
+              className={`agenda-day ${daySlots.length ? '' : 'is-empty'} ${date && date === today ? 'is-today' : ''}`}
+              aria-label={DAY_NAMES[day]}
+            >
               <h3 className="agenda-day-head">
                 <span>{DAY_NAMES[day]}</span>
-                {date && <small>{formatDayMonth(date)}</small>}
+                {date && date === today ? <small className="agenda-today">{t('Hoy', 'Today')}</small> : date && <small>{formatDayMonth(date)}</small>}
               </h3>
               {daySlots.length ? (
                 <ul>

@@ -3,7 +3,7 @@ import { api } from '../lib/api.js';
 import { DAY_NAMES, formatDateLong, formatDateShort, formatTime, sortByWeek, upcomingDates } from '../lib/dates.js';
 import { pick, t } from '../lib/i18n.js';
 import { spotsLeft } from '../lib/hooks.js';
-import { formatPhone, whatsappLink } from '../lib/links.js';
+import { formatPhone, listNames, whatsappLink } from '../lib/links.js';
 import { buildReservationMessage } from '../lib/message.js';
 import { flavorLabel, passFromServer } from '../lib/passes.js';
 import { PHONE_COUNTRIES, cleanName, isEmail, phoneFromParts } from '../lib/validation.js';
@@ -317,6 +317,10 @@ export default function BookingSheet({ config, taken, now, initial, onClose, onB
 
           {step === 1 && (
             <div className="drinks-pick">
+              <p className="drinks-included">
+                <CheckIcon size={16} />
+                {t(`Incluidas en tu clase de $${price}: no pagas nada extra`, `Included in your $${price} class: nothing extra to pay`)}
+              </p>
               <div className="field-group">
                 <p className="field-label" id="te-label">
                   {t('¿Cómo quieres tu té?', 'How would you like your tea?')}
@@ -479,6 +483,12 @@ export default function BookingSheet({ config, taken, now, initial, onClose, onB
                       {formatTime(selected.slot.time)}
                     </dd>
                   </div>
+                  {(selected.slot.coach || selected.discipline?.coaches?.length > 0) && (
+                    <div>
+                      <dt>Coach</dt>
+                      <dd>{selected.slot.coach ?? listNames(selected.discipline.coaches, 'o')}</dd>
+                    </div>
+                  )}
                   <div>
                     <dt>{t('Bebidas', 'Drinks')}</dt>
                     <dd>

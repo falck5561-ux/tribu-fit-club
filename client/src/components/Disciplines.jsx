@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { DAY_NAMES, formatTime, sortByWeek } from '../lib/dates.js';
 import { pick, t } from '../lib/i18n.js';
 import { listNames } from '../lib/links.js';
+import { relativeDay, spotsText, upcomingClasses } from '../lib/schedule.js';
 import { prefersReducedMotion } from '../lib/nav.js';
 import { RevealTitle } from './Effects.jsx';
 import { ArrowIcon, BackIcon, DisciplineIcon } from './Icons.jsx';
@@ -15,10 +16,14 @@ function desktopSpan(index, total) {
   return index >= total - wideCount ? 3 : 2;
 }
 
-function ClassCard({ discipline, slots, span = 2, onBook }) {
+function ClassCard({ discipline, slots, span = 2, onBook, taken, windowDays }) {
   const ref = useRef(null);
   const inView = useInView(ref, { once: true, amount: 0.45 });
   const mySlots = sortByWeek(slots.filter((slot) => slot.discipline === discipline.slug));
+  // Próxima fecha real con lugar (y cuántos quedan, según lo ya reservado)
+  const upcoming = taken ? upcomingClasses(mySlots, windowDays, taken) : [];
+  const next = upcoming.find((item) => item.left > 0) ?? upcoming[0] ?? null;
+  const duration = mySlots[0]?.duration;
 
   // Un brillo suave sigue al mouse sobre la tarjeta
   function handlePointerMove(event) {
@@ -54,14 +59,28 @@ function ClassCard({ discipline, slots, span = 2, onBook }) {
               </li>
             ))
           ) : (
-            <li>{t('Horario muy pronto', 'Schedule coming soon')}</li>
+            <li className="is-soon">{t('Próximamente', 'Coming soon')}</li>
           )}
           {discipline.coaches?.length > 0 && <li>{t(`Con ${listNames(discipline.coaches)}`, `With ${listNames(discipline.coaches)}`)}</li>}
-          <li>{t(`${discipline.capacity} lugares`, `${discipline.capacity} spots`)}</li>
+          {duration > 0 && <li>{t(`${duration} min`, `${duration} min`)}</li>}
         </ul>
 
+        {next && (
+          <p className={`class-card-next ${next.left === 0 ? 'is-full' : next.left <= 3 ? 'is-low' : ''}`}>
+            <span>{t('Próxima', 'Next')}</span>
+            <strong>
+              {relativeDay(next.date)}, {formatTime(next.slot.time)}
+            </strong>
+            <em>{spotsText(next.left)}</em>
+          </p>
+        )}
+
         {mySlots[0] ? (
-          <button type="button" className="button button-light" onClick={() => onBook({ slotId: mySlots[0].id })}>
+          <button
+            type="button"
+            className="button button-light"
+            onClick={() => onBook(next ? { slotId: next.slot.id, date: next.left > 0 ? next.date : undefined } : { slotId: mySlots[0].id })}
+          >
             {t(`Quiero mi lugar en ${discipline.name}`, `Save my spot in ${discipline.name}`)}
           </button>
         ) : (
@@ -72,7 +91,7 @@ function ClassCard({ discipline, slots, span = 2, onBook }) {
   );
 }
 
-export default function Disciplines({ disciplines, slots, onBook }) {
+export default function Disciplines({ disciplines, slots, onBook, taken, windowDays = 21 }) {
   const trackRef = useRef(null);
   const [active, setActive] = useState(0);
   function cardStep(track) {
@@ -155,6 +174,8 @@ export default function Disciplines({ disciplines, slots, onBook }) {
             slots={slots}
             span={desktopSpan(index, disciplines.length)}
             onBook={onBook}
+            taken={taken}
+            windowDays={windowDays}
           />
         ))}
       </motion.div>

@@ -1,5 +1,5 @@
 import { AnimatePresence, MotionConfig } from 'framer-motion';
-import { Fragment, useCallback, useEffect, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import AdminPage from './components/AdminPage.jsx';
 import BookingSheet from './components/BookingSheet.jsx';
 import Disciplines from './components/Disciplines.jsx';
@@ -17,10 +17,12 @@ import Steps from './components/Steps.jsx';
 import Studio from './components/Studio.jsx';
 import Vibe from './components/Vibe.jsx';
 import { Contact, FinalCta } from './components/Visit.jsx';
+import { setStudioTimeZone } from './lib/dates.js';
 import { useHashRoute, useStudioData, useTheme } from './lib/hooks.js';
 import { t, useLang } from './lib/i18n.js';
 import { sectionLink, setHash } from './lib/nav.js';
 import { normalizeCode, usePasses } from './lib/passes.js';
+import { nextOpenClass } from './lib/schedule.js';
 
 /** #pass/TRB-XXXXX: enlace directo a un pase (lo mandan Tribu o la clienta a sí misma) */
 function passCodeFromHash() {
@@ -60,6 +62,8 @@ export default function App() {
   const hashRoute = useHashRoute();
   const [route, setRoute] = useState(hashRoute);
   const { status, config, taken, error, reload, refreshTaken } = useStudioData();
+  // Fechas y cuentas regresivas con la hora del estudio (se fija antes de dibujar lo demás)
+  setStudioTimeZone(config?.timeZone);
   // sheet: { type: 'booking', preset } o { type: 'pass', findCode }
   const [sheet, setSheet] = useState(null);
   const { passes, now, savePass, updatePass } = usePasses(config?.timeZone ?? 'America/Denver');
@@ -112,6 +116,12 @@ export default function App() {
 
   const price = config?.studio?.priceUsd ?? 20;
   const ready = status === 'ready' && config;
+  // La próxima clase real con lugar, para el inicio (se recalcula cuando cambia la hora del pase)
+  const heroNext = useMemo(
+    () => (ready ? nextOpenClass(config.slots, config.bookingWindowDays ?? 21, taken) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [ready, config, taken, now?.minutes],
+  );
 
   return (
     <MotionConfig reducedMotion="user">
@@ -143,13 +153,27 @@ export default function App() {
             onOpenPass={openPass}
           />
           <main>
-            <Hero price={price} address={config?.studio?.address} onBook={openBooking} onOpenPass={openPass} hasPass={passes.length > 0} />
+            <Hero
+              price={price}
+              address={config?.studio?.address}
+              onBook={openBooking}
+              onOpenPass={openPass}
+              hasPass={passes.length > 0}
+              next={heroNext}
+              disciplines={config?.disciplines}
+            />
             <Motivation />
             {status === 'error' && <ErrorBand message={error} onRetry={reload} />}
             {status === 'loading' && !config && <LoadingBand />}
             {ready && (
               <>
-                <Disciplines disciplines={config.disciplines} slots={config.slots} onBook={openBooking} />
+                <Disciplines
+                  disciplines={config.disciplines}
+                  slots={config.slots}
+                  taken={taken}
+                  windowDays={config.bookingWindowDays ?? 21}
+                  onBook={openBooking}
+                />
                 <Drinks flavors={config.flavors} onBook={openBooking} />
                 <Schedule
                   slots={config.slots}

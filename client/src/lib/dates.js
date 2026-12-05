@@ -1,5 +1,25 @@
-// Fechas como texto 'YYYY-MM-DD' en la hora local del navegador
+// Fechas como texto 'YYYY-MM-DD'. "Hoy" y "ahora" son siempre los del estudio (Denver, con su horario
+// de verano), aunque quien abre la página tenga el teléfono en otra zona horaria.
 import { getLang, locale, localized } from './i18n.js';
+
+let STUDIO_TZ = 'America/Denver';
+let studioFormatter = null;
+
+/** La zona horaria del estudio llega del servidor (STUDIO_TZ); si no, Denver */
+export function setStudioTimeZone(timeZone) {
+  if (!timeZone || timeZone === STUDIO_TZ) return;
+  try {
+    new Intl.DateTimeFormat('en-CA', { timeZone });
+    STUDIO_TZ = timeZone;
+    studioFormatter = null;
+  } catch {
+    // Zona desconocida: se queda Denver
+  }
+}
+
+export function studioTimeZone() {
+  return STUDIO_TZ;
+}
 
 export const DAY_NAMES = localized(
   ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'],
@@ -17,7 +37,7 @@ export function toISODate(date) {
 }
 
 export function todayISO() {
-  return toISODate(new Date());
+  return studioNow().date;
 }
 
 export function parseISO(iso) {
@@ -32,8 +52,8 @@ export function addDaysISO(iso, days) {
 }
 
 export function nowHHMM() {
-  const now = new Date();
-  return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  const { minutes } = studioNow();
+  return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
 }
 
 /** '19:00' → { time: '7:00', period: 'PM' } (en español 'p.m.') */
@@ -83,26 +103,54 @@ export function timeToMinutes(hhmm) {
   return h * 60 + m;
 }
 
+/** Partes de fecha y hora de un instante, vistas en la zona del estudio */
+function studioParts(date, timeZone) {
+  let formatter = timeZone === STUDIO_TZ ? studioFormatter : null;
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hourCycle: 'h23',
+    });
+    if (timeZone === STUDIO_TZ) studioFormatter = formatter;
+  }
+  const parts = Object.fromEntries(formatter.formatToParts(date).map((part) => [part.type, part.value]));
+  return { ...parts, hour: parts.hour === '24' ? '00' : parts.hour };
+}
+
 /** Fecha y minuto actuales en la zona horaria del estudio (Denver), aunque el teléfono esté en otra */
-export function studioNow(timeZone = 'America/Denver') {
+export function studioNow(timeZone = STUDIO_TZ) {
   try {
-    const parts = Object.fromEntries(
-      new Intl.DateTimeFormat('en-CA', {
-        timeZone,
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-        hour: '2-digit',
-        minute: '2-digit',
-        hourCycle: 'h23',
-      })
-        .formatToParts(new Date())
-        .map((part) => [part.type, part.value]),
-    );
+    const parts = studioParts(new Date(), timeZone);
     return { date: `${parts.year}-${parts.month}-${parts.day}`, minutes: Number(parts.hour) * 60 + Number(parts.minute) };
   } catch {
     const now = new Date();
-    return { date: todayISO(), minutes: now.getHours() * 60 + now.getMinutes() };
+    return { date: toISODate(now), minutes: now.getHours() * 60 + now.getMinutes() };
+  }
+}
+
+/** El instante real en que empieza una clase ('2026-12-08', '19:00') en Denver, con horario de verano */
+export function studioInstant(iso, hhmm, timeZone = STUDIO_TZ) {
+  const [y, m, d] = iso.split('-').map(Number);
+  const [h, min] = hhmm.split(':').map(Number);
+  const guess = Date.UTC(y, m - 1, d, h, min);
+  try {
+    const offsetAt = (ts) => {
+      const p = studioParts(new Date(ts), timeZone);
+      const asUtc = Date.UTC(Number(p.year), Number(p.month) - 1, Number(p.day), Number(p.hour), Number(p.minute), Number(p.second));
+      return asUtc - ts;
+    };
+    let ts = guess - offsetAt(guess);
+    const second = offsetAt(ts);
+    if (guess - second !== ts) ts = guess - second;
+    return new Date(ts);
+  } catch {
+    return new Date(y, m - 1, d, h, min);
   }
 }
 
