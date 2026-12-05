@@ -1,4 +1,3 @@
-import { AnimatePresence, motion } from 'framer-motion';
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../../lib/api.js';
 import { todayISO } from '../../lib/dates.js';
@@ -32,17 +31,14 @@ function ProofViewer({ token, row, onClose, onError }) {
   }, [token, row.id, onClose, onError]);
 
   return (
-    <motion.div
-      className="proof-viewer"
+    <div
+      className="proof-viewer fade-in"
       role="dialog"
       aria-modal="true"
       aria-label={t(`Captura de pago de ${row.fullName}`, `Payment screenshot from ${row.fullName}`)}
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
       onClick={onClose}
     >
-      <motion.figure initial={{ scale: 0.96 }} animate={{ scale: 1 }} onClick={(event) => event.stopPropagation()}>
+      <figure className="zoom-in" onClick={(event) => event.stopPropagation()}>
         {url ? (
           <img src={url} alt={t(`Captura del pago de ${row.fullName}`, `Payment screenshot from ${row.fullName}`)} />
         ) : (
@@ -54,8 +50,8 @@ function ProofViewer({ token, row, onClose, onError }) {
         <button type="button" className="icon-button proof-close" onClick={onClose} aria-label={t('Cerrar captura', 'Close screenshot')}>
           <CloseIcon size={20} />
         </button>
-      </motion.figure>
-    </motion.div>
+      </figure>
+    </div>
   );
 }
 
@@ -125,9 +121,8 @@ export default function PaymentsTab({ rows, token, patchRow, onError, config }) 
         </p>
       )}
       <ul className="pay-list">
-        <AnimatePresence initial={false}>
-          {toReview.map((row) => (
-            <motion.li key={row.id} layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, x: 40 }} className="pay-card">
+        {toReview.map((row) => (
+            <li key={row.id} className="pay-card reveal-in">
               <div className="pay-card-main">
                 <strong>{row.fullName}</strong>
                 <span>{classLabel(row)}</span>
@@ -151,9 +146,8 @@ export default function PaymentsTab({ rows, token, patchRow, onError, config }) 
                   {t('Confirmar pago', 'Confirm payment')}
                 </button>
               </div>
-            </motion.li>
+            </li>
           ))}
-        </AnimatePresence>
       </ul>
 
       {confirmed.length > 0 && (
@@ -222,9 +216,7 @@ export default function PaymentsTab({ rows, token, patchRow, onError, config }) 
         ))}
       </ul>
 
-      <AnimatePresence>
-        {viewing && <ProofViewer token={token} row={viewing} onClose={closeViewer} onError={onError} />}
-      </AnimatePresence>
+      {viewing && <ProofViewer token={token} row={viewing} onClose={closeViewer} onError={onError} />}
     </section>
   );
 }

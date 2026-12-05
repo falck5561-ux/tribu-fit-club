@@ -1,4 +1,3 @@
-import { motion } from 'framer-motion';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, isDemo } from '../lib/api.js';
 import { addDaysISO, todayISO } from '../lib/dates.js';
@@ -10,6 +9,8 @@ import ScheduleTab from './admin/ScheduleTab.jsx';
 import StatsTab from './admin/StatsTab.jsx';
 import TeamTab from './admin/TeamTab.jsx';
 import { RefreshIcon } from './Icons.jsx';
+import ErrorBoundary from './ErrorBoundary.jsx';
+import { useGlide } from './Glide.jsx';
 import { Wordmark } from './Logo.jsx';
 import { LangToggle, ThemeToggle } from './Navbar.jsx';
 
@@ -196,6 +197,7 @@ export default function AdminPage({ theme, onToggleTheme, lang, onChangeLang, on
   const staff = session?.staff;
   const isAdmin = staff?.role === 'admin';
   const tabs = isAdmin ? adminTabs() : coachTabs();
+  const tabGlide = useGlide(tab, { watch: `${tabs.length}|${Boolean(token)}` });
   const windowDays = config?.bookingWindowDays ?? 21;
 
   const signOut = useCallback(
@@ -329,7 +331,8 @@ export default function AdminPage({ theme, onToggleTheme, lang, onChangeLang, on
             </div>
 
             {tabs.length > 1 && (
-              <nav className="admin-tabs" aria-label={t('Secciones del panel', 'Panel sections')}>
+              <nav className="admin-tabs" aria-label={t('Secciones del panel', 'Panel sections')} ref={tabGlide.trackRef}>
+                {tabGlide.element}
                 {tabs.map((item) => (
                   <button
                     key={item.id}
@@ -341,9 +344,6 @@ export default function AdminPage({ theme, onToggleTheme, lang, onChangeLang, on
                       event.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
                     }}
                   >
-                    {tab === item.id && (
-                      <motion.span layoutId="admin-tab-bg" className="chip-bg" transition={{ type: 'spring', stiffness: 480, damping: 38 }} />
-                    )}
                     {item.label}
                     {item.id === 'pagos' && toReview > 0 && <span className="admin-tab-count">{toReview}</span>}
                   </button>
@@ -366,12 +366,14 @@ export default function AdminPage({ theme, onToggleTheme, lang, onChangeLang, on
             )}
             {!rows && loading && <p className="muted">{t('Cargando…', 'Loading…')}</p>}
 
+            <ErrorBoundary key={tab}>
             {rows && tab === 'clases' && <ClassesTab {...shared} />}
             {rows && isAdmin && tab === 'pagos' && <PaymentsTab {...shared} />}
             {rows && isAdmin && tab === 'reservas' && <ReservationsTab {...shared} />}
             {rows && isAdmin && tab === 'estadisticas' && <StatsTab {...shared} />}
             {isAdmin && tab === 'horarios' && <ScheduleTab {...shared} onConfigChange={onConfigChange} />}
             {isAdmin && tab === 'equipo' && <TeamTab {...shared} />}
+            </ErrorBoundary>
           </>
         )}
       </main>

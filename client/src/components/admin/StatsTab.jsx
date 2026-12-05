@@ -1,14 +1,13 @@
-import { motion } from 'framer-motion';
 import { useMemo, useState } from 'react';
 import { downloadPdf } from '../../lib/pdf.js';
 import { t } from '../../lib/i18n.js';
 import { salesPdf } from '../../lib/reports.js';
 import { RANGE_OPTIONS, computeStats, rangeFor } from '../../lib/stats.js';
+import { useGlide } from '../Glide.jsx';
 import { DownloadIcon } from '../Icons.jsx';
 import { money } from './shared.jsx';
 
 const capitalize = (text) => text.charAt(0).toUpperCase() + text.slice(1);
-const grow = { duration: 0.7, ease: [0.2, 0.7, 0.2, 1] };
 
 /** Barras horizontales con el valor al final (una sola serie: sin leyenda) */
 function HBars({ items, label, value, max, format, describe }) {
@@ -21,12 +20,7 @@ function HBars({ items, label, value, max, format, describe }) {
           <li key={label(item)} title={describe ? describe(item) : `${label(item)}: ${format(item)}`}>
             <span className="hbar-label">{label(item)}</span>
             <span className="hbar-track">
-              <motion.span
-                className="hbar-fill"
-                initial={{ width: 0 }}
-                animate={{ width: `${share * 100}%` }}
-                transition={{ ...grow, delay: index * 0.04 }}
-              />
+              <span className="hbar-fill grow-x" style={{ width: `${share * 100}%`, animationDelay: `${index * 0.04}s` }} />
             </span>
             <span className="hbar-value">{format(item)}</span>
           </li>
@@ -53,11 +47,9 @@ function WeekColumns({ weeks }) {
         >
           <span className="col-value">{week.count}</span>
           <span className="col-track">
-            <motion.span
-              className="col-fill"
-              initial={{ height: 0 }}
-              animate={{ height: `${Math.max(2, (week.count / max) * 100)}%` }}
-              transition={{ ...grow, delay: index * 0.04 }}
+            <span
+              className="col-fill grow-y"
+              style={{ height: `${Math.max(2, (week.count / max) * 100)}%`, animationDelay: `${index * 0.04}s` }}
             />
           </span>
           <span className="col-label">{week.label}</span>
@@ -81,6 +73,7 @@ function Panel({ title, note, children, wide }) {
 
 export default function StatsTab({ rows, config }) {
   const [rangeId, setRangeId] = useState('30');
+  const rangeGlide = useGlide(rangeId);
   const price = config?.studio?.priceUsd ?? 20;
   const range = useMemo(() => rangeFor(RANGE_OPTIONS.find((item) => item.id === rangeId).days), [rangeId]);
   const stats = useMemo(() => computeStats(rows, { ...range, price }), [rows, range, price]);
@@ -114,7 +107,8 @@ export default function StatsTab({ rows, config }) {
   return (
     <section className="stats" aria-label={t('Estadísticas', 'Stats')}>
       <div className="stats-bar">
-        <div className="admin-filters" role="group" aria-label={t('Periodo', 'Period')}>
+        <div className="admin-filters" role="group" aria-label={t('Periodo', 'Period')} ref={rangeGlide.trackRef}>
+          {rangeGlide.element}
           {RANGE_OPTIONS.map((item) => (
             <button
               key={item.id}
@@ -123,7 +117,6 @@ export default function StatsTab({ rows, config }) {
               className={rangeId === item.id ? 'is-selected' : ''}
               onClick={() => setRangeId(item.id)}
             >
-              {rangeId === item.id && <motion.span layoutId="stats-range-bg" className="chip-bg" />}
               {item.label}
             </button>
           ))}

@@ -15,14 +15,7 @@ function desktopSpan(index, total) {
   return index >= total - wideCount ? 3 : 2;
 }
 
-/** "¿Cómo te sientes hoy?": cada respuesta recomienda clases */
-const moods = () => [
-  { id: 'sudar', label: t('Quiero sudar en serio', 'I want a serious sweat'), classes: ['cycling', 'jump'] },
-  { id: 'estres', label: t('Quiero sacar el estrés', 'I need to let off steam'), classes: ['boxing', 'jump'] },
-  { id: 'calma', label: t('Algo con más calma', 'Something calmer'), classes: ['pilates', 'barre'] },
-];
-
-function ClassCard({ discipline, slots, span = 2, onBook, match }) {
+function ClassCard({ discipline, slots, span = 2, onBook }) {
   const ref = useRef(null);
   const inView = useInView(ref, { once: true, amount: 0.45 });
   const mySlots = sortByWeek(slots.filter((slot) => slot.discipline === discipline.slug));
@@ -37,7 +30,7 @@ function ClassCard({ discipline, slots, span = 2, onBook, match }) {
   return (
     <article
       ref={ref}
-      className={`class-card tone-${discipline.slug} ${span >= 3 ? 'is-wide' : ''} ${match === true ? 'is-match' : match === false ? 'is-dim' : ''}`}
+      className={`class-card tone-${discipline.slug} ${span >= 3 ? 'is-wide' : ''}`}
       style={{ '--span': span }}
       aria-labelledby={`clase-${discipline.slug}`}
       onPointerMove={handlePointerMove}
@@ -82,20 +75,6 @@ function ClassCard({ discipline, slots, span = 2, onBook, match }) {
 export default function Disciplines({ disciplines, slots, onBook }) {
   const trackRef = useRef(null);
   const [active, setActive] = useState(0);
-  const [moodId, setMoodId] = useState(null);
-  const moodList = moods();
-  const mood = moodList.find((item) => item.id === moodId);
-  const picks = mood ? disciplines.filter((d) => mood.classes.includes(d.slug)) : [];
-
-  function chooseMood(id) {
-    const next = id === moodId ? null : id;
-    setMoodId(next);
-    const chosen = moodList.find((item) => item.id === next);
-    if (!chosen) return;
-    const first = disciplines.findIndex((d) => chosen.classes.includes(d.slug));
-    if (first >= 0) goTo(first);
-  }
-
   function cardStep(track) {
     const card = track.querySelector('.class-card');
     if (!card) return 1;
@@ -157,32 +136,6 @@ export default function Disciplines({ disciplines, slots, onBook }) {
         </div>
       </div>
 
-      <div className="wrap mood">
-        <p className="mood-question" id="mood-titulo">
-          {t('¿Cómo te sientes hoy?', 'How are you feeling today?')}
-        </p>
-        <div className="mood-options" role="group" aria-labelledby="mood-titulo">
-          {moodList.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              className={`mood-chip ${moodId === item.id ? 'is-selected' : ''}`}
-              aria-pressed={moodId === item.id}
-              onClick={() => chooseMood(item.id)}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-        <p className="mood-answer" aria-live="polite">
-          {picks.length > 0 &&
-            t(
-              `Te van a encantar ${picks.map((d) => d.name).join(' y ')}. Te las marcamos abajo.`,
-              `You'll love ${picks.map((d) => d.name).join(' and ')}. We've highlighted them below.`,
-            )}
-        </p>
-      </div>
-
       <motion.div
         className="class-track"
         ref={trackRef}
@@ -202,7 +155,6 @@ export default function Disciplines({ disciplines, slots, onBook }) {
             slots={slots}
             span={desktopSpan(index, disciplines.length)}
             onBook={onBook}
-            match={mood ? mood.classes.includes(discipline.slug) : null}
           />
         ))}
       </motion.div>

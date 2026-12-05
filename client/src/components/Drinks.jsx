@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { pick, t } from '../lib/i18n.js';
 import { RevealTitle } from './Effects.jsx';
 import { ColdIcon, HotIcon } from './Icons.jsx';
+import { useGlide } from './Glide.jsx';
 import { TribuMark } from './Logo.jsx';
 
 const SHAKE_CUP = 'M40 124H220L198 410Q196 424 182 424H78Q64 424 62 410Z';
@@ -127,6 +128,7 @@ function DrinkScene({ color, tea, bounce }) {
 export default function Drinks({ flavors, onBook }) {
   const [flavorId, setFlavorId] = useState(flavors[8]?.id ?? flavors[0]?.id);
   const [tea, setTea] = useState('frio');
+  const teaGlide = useGlide(tea);
   const [bounce, setBounce] = useState(0);
   const flavor = flavors.find((item) => item.id === flavorId) || flavors[0];
   const stageRef = useRef(null);
@@ -155,7 +157,8 @@ export default function Drinks({ flavors, onBook }) {
             <p className="field-label" id="te-demo">
               {t('Tu té', 'Your tea')}
             </p>
-            <div className="segmented" role="group" aria-labelledby="te-demo">
+            <div className="segmented" role="group" aria-labelledby="te-demo" ref={teaGlide.trackRef}>
+              {teaGlide.element}
               {teaChoices().map(({ value, label, Icon }) => (
                 <button
                   key={value}
@@ -164,9 +167,6 @@ export default function Drinks({ flavors, onBook }) {
                   className={tea === value ? 'is-selected' : ''}
                   onClick={() => setTea(value)}
                 >
-                  {tea === value && (
-                    <motion.span layoutId="drinks-tea" className="chip-bg" transition={{ type: 'spring', stiffness: 480, damping: 38 }} />
-                  )}
                   <Icon size={20} />
                   {label}
                 </button>

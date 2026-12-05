@@ -4,6 +4,7 @@ import AdminPage from './components/AdminPage.jsx';
 import BookingSheet from './components/BookingSheet.jsx';
 import Disciplines from './components/Disciplines.jsx';
 import Drinks from './components/Drinks.jsx';
+import ErrorBoundary from './components/ErrorBoundary.jsx';
 import Footer from './components/Footer.jsx';
 import Hero from './components/Hero.jsx';
 import Motivation from './components/Motivation.jsx';
@@ -116,6 +117,7 @@ export default function App() {
     <MotionConfig reducedMotion="user">
       {/* Al cambiar de idioma se vuelve a dibujar todo con los textos nuevos */}
       <Fragment key={lang}>
+      <ErrorBoundary full>
       {route === 'admin' ? (
         <AdminPage
           theme={theme}
@@ -169,7 +171,9 @@ export default function App() {
           <StickyCta price={price} hidden={Boolean(sheet)} onBook={openBooking} passes={passes} now={now} onOpenPass={openPass} />
         </>
       )}
+      </ErrorBoundary>
 
+      <ErrorBoundary floating onRetry={closeSheet}>
       <AnimatePresence>
         {sheet?.type === 'booking' && ready && (
           <BookingSheet
@@ -197,6 +201,7 @@ export default function App() {
           />
         )}
       </AnimatePresence>
+      </ErrorBoundary>
       </Fragment>
     </MotionConfig>
   );

@@ -1,33 +1,45 @@
 import { motion, useReducedMotion } from 'framer-motion';
-import { useEffect, useRef } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 
 /** Título que aparece palabra por palabra la primera vez que entra en pantalla */
 export function RevealTitle({ id, children, className = '' }) {
+  const ref = useRef(null);
+  const [shown, setShown] = useState(false);
+
+  useEffect(() => {
+    const element = ref.current;
+    if (!element || typeof IntersectionObserver !== 'function') {
+      setShown(true);
+      return undefined;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setShown(true);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.5 },
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
+  // Espacios de verdad entre palabras: al copiar el título se lee bien ("¿Cómo quieres moverte hoy?")
   const words = String(children).split(' ');
   return (
-    <motion.h2
-      id={id}
-      className={className}
-      aria-label={children}
-      initial="hidden"
-      whileInView="show"
-      viewport={{ once: true, amount: 0.6 }}
-      variants={{ show: { transition: { staggerChildren: 0.07 } } }}
-    >
+    <h2 ref={ref} id={id} className={`reveal-title ${shown ? 'is-in' : ''} ${className}`} aria-label={children}>
       {words.map((word, index) => (
-        <span className="word-mask" key={`${word}-${index}`} aria-hidden="true">
-          <motion.span
-            className="word"
-            variants={{
-              hidden: { y: '110%' },
-              show: { y: '0%', transition: { duration: 0.7, ease: [0.2, 0.7, 0.2, 1] } },
-            }}
-          >
-            {word}
-          </motion.span>
-        </span>
+        <Fragment key={`${word}-${index}`}>
+          {index > 0 && ' '}
+          <span className="word-mask" aria-hidden="true">
+            <span className="word" style={{ '--i': index }}>
+              {word}
+            </span>
+          </span>
+        </Fragment>
       ))}
-    </motion.h2>
+    </h2>
   );
 }
 

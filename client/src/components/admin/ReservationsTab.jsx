@@ -1,10 +1,10 @@
-import { motion } from 'framer-motion';
 import { useMemo, useState } from 'react';
 import { api } from '../../lib/api.js';
 import { formatDateShort, formatDateTime, formatTime, todayISO } from '../../lib/dates.js';
 import { localized, t } from '../../lib/i18n.js';
 import { formatPhone, whatsappLink } from '../../lib/links.js';
 import { downloadFile } from '../../lib/pdf.js';
+import { useGlide } from '../Glide.jsx';
 import { DownloadIcon } from '../Icons.jsx';
 import { STATUS_LABEL, StatusBadge, flavorName, fold } from './shared.jsx';
 
@@ -61,6 +61,7 @@ const FILTERS = localized(
 
 export default function ReservationsTab({ rows, token, patchRow, onError }) {
   const [filter, setFilter] = useState('proximas');
+  const filterGlide = useGlide(filter);
   const [search, setSearch] = useState('');
   const [busyId, setBusyId] = useState(null);
   const today = todayISO();
@@ -120,7 +121,8 @@ export default function ReservationsTab({ rows, token, patchRow, onError }) {
         <input id="admin-buscar" type="search" placeholder="TRB-…" value={search} onChange={(event) => setSearch(event.target.value)} />
       </div>
 
-      <div className="admin-filters" role="group" aria-label={t('Filtrar reservas', 'Filter bookings')}>
+      <div className="admin-filters" role="group" aria-label={t('Filtrar reservas', 'Filter bookings')} ref={filterGlide.trackRef}>
+        {filterGlide.element}
         {FILTERS.map((item) => (
           <button
             key={item.id}
@@ -129,7 +131,6 @@ export default function ReservationsTab({ rows, token, patchRow, onError }) {
             className={filter === item.id ? 'is-selected' : ''}
             onClick={() => setFilter(item.id)}
           >
-            {filter === item.id && <motion.span layoutId="admin-filter-bg" className="chip-bg" transition={{ type: 'spring', stiffness: 480, damping: 38 }} />}
             {item.label}
           </button>
         ))}

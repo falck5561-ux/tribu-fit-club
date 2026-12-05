@@ -1,4 +1,3 @@
-import { AnimatePresence, motion } from 'framer-motion';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '../../lib/api.js';
 import { DAY_NAMES, WEEK_ORDER, formatDateLong, formatTime, toISODate } from '../../lib/dates.js';
@@ -334,14 +333,8 @@ export default function ScheduleTab({ token, onError, onConfigChange, reload }) 
         )}
       </p>
 
-      <AnimatePresence initial={false}>
-        {editing === 'nuevo' && (
-          <motion.div
-            className="slot-card is-editing"
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: 'auto' }}
-            exit={{ opacity: 0, height: 0 }}
-          >
+      {editing === 'nuevo' && (
+          <div className="slot-card is-editing reveal-in">
             <SlotForm
               disciplines={disciplines}
               coachNames={coachNames}
@@ -349,9 +342,8 @@ export default function ScheduleTab({ token, onError, onConfigChange, reload }) 
               onSave={(values) => saveSlot(null, values)}
               onCancel={() => setEditing(null)}
             />
-          </motion.div>
+          </div>
         )}
-      </AnimatePresence>
 
       <div className="week-list">
         {WEEK_ORDER.map((day) => {

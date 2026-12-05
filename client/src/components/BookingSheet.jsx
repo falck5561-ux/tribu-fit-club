@@ -8,6 +8,7 @@ import { buildReservationMessage } from '../lib/message.js';
 import { flavorLabel, passFromServer } from '../lib/passes.js';
 import { PHONE_COUNTRIES, cleanName, isEmail, phoneFromParts } from '../lib/validation.js';
 import ClassFilter from './ClassFilter.jsx';
+import { useGlide } from './Glide.jsx';
 import { Confetti } from './Effects.jsx';
 import { BackIcon, ChatIcon, CheckIcon, ColdIcon, CopyIcon, HotIcon } from './Icons.jsx';
 import PassView from './PassView.jsx';
@@ -79,6 +80,9 @@ export default function BookingSheet({ config, taken, now, initial, onClose, onB
   // Si llegó desde una clase ("Quiero mi lugar en Jump"), primero ve solo esa clase
   const [only, setOnly] = useState(() => slots.find((slot) => slot.id === initial?.slotId)?.discipline ?? null);
   const shownOptions = only ? options.filter((o) => o.slot.discipline === only) : options;
+  // La pastilla naranja que salta a la fecha y al té elegidos
+  const dateGlide = useGlide(`${form.slotId}|${form.date}`, { target: '.date-chip.is-selected', watch: `${step}|${only}` });
+  const teaGlide = useGlide(form.tea, { watch: step });
   const flavor = flavors.find((f) => f.id === form.flavorId);
 
   const country = PHONE_COUNTRIES.find((item) => item.id === form.country) ?? PHONE_COUNTRIES[0];
@@ -257,7 +261,8 @@ export default function BookingSheet({ config, taken, now, initial, onClose, onB
       {/* Cada paso entra con una animación de CSS: si el teléfono no la corre, el paso igual se ve */}
       <div key={step} className={`step-pane ${direction > 0 ? 'enter-next' : direction < 0 ? 'enter-back' : ''}`}>
           {step === 0 && (
-            <div className="pick-list">
+            <div className="pick-list" ref={dateGlide.trackRef}>
+              {dateGlide.element}
               <p className="step-intro">
                 {t('¿Qué se te antoja sudar hoy? Elige tu clase y el día que mejor te quede.', 'What do you feel like sweating today? Pick your class and the day that works best.')}
               </p>
@@ -316,7 +321,8 @@ export default function BookingSheet({ config, taken, now, initial, onClose, onB
                 <p className="field-label" id="te-label">
                   {t('¿Cómo quieres tu té?', 'How would you like your tea?')}
                 </p>
-                <div className="segmented" role="group" aria-labelledby="te-label">
+                <div className="segmented" role="group" aria-labelledby="te-label" ref={teaGlide.trackRef}>
+                  {teaGlide.element}
                   {teaOptions().map(({ value, label, Icon }) => {
                     const isSelected = form.tea === value;
                     return (

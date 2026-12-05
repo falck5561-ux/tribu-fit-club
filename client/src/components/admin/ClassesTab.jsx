@@ -1,4 +1,3 @@
-import { AnimatePresence, motion } from 'framer-motion';
 import { useMemo, useState } from 'react';
 import { api } from '../../lib/api.js';
 import { addDaysISO, formatDateShort, formatTime, parseISO, todayISO } from '../../lib/dates.js';
@@ -7,6 +6,7 @@ import { listNames, whatsappLink } from '../../lib/links.js';
 import { buildClassReminder } from '../../lib/message.js';
 import { downloadPdf } from '../../lib/pdf.js';
 import { attendancePdf, pdfName } from '../../lib/reports.js';
+import { useGlide } from '../Glide.jsx';
 import { ChatIcon, CheckIcon, DownloadIcon } from '../Icons.jsx';
 import { StatusBadge, flavorName, fold } from './shared.jsx';
 
@@ -297,6 +297,7 @@ function Roster({ group, token, staff, patchRow, addRow, onError, config }) {
 
 export default function ClassesTab({ rows, token, patchRow, addRow, onError, config, staff }) {
   const [view, setView] = useState('proximas');
+  const viewGlide = useGlide(view);
   const today = todayISO();
   const classes = useMemo(() => groupClasses(rows, config, staff), [rows, config, staff]);
   const upcoming = classes.filter((group) => group.date >= today).sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
@@ -309,7 +310,8 @@ export default function ClassesTab({ rows, token, patchRow, addRow, onError, con
 
   return (
     <section aria-label={t('Clases', 'Classes')}>
-      <div className="admin-filters" role="group" aria-label={t('Qué clases ver', 'Which classes to show')}>
+      <div className="admin-filters" role="group" aria-label={t('Qué clases ver', 'Which classes to show')} ref={viewGlide.trackRef}>
+        {viewGlide.element}
         {[
           { id: 'proximas', label: t('Próximas', 'Upcoming') },
           { id: 'anteriores', label: t('Anteriores', 'Past') },
@@ -321,7 +323,6 @@ export default function ClassesTab({ rows, token, patchRow, addRow, onError, con
             className={view === item.id ? 'is-selected' : ''}
             onClick={() => setView(item.id)}
           >
-            {view === item.id && <motion.span layoutId="classes-view-bg" className="chip-bg" />}
             {item.label}
           </button>
         ))}
@@ -369,15 +370,8 @@ export default function ClassesTab({ rows, token, patchRow, addRow, onError, con
                   {group.arrived > 0 && t(`, ${group.arrived} ${group.arrived === 1 ? 'llegó' : 'llegaron'}`, `, ${group.arrived} here`)}
                 </span>
               </button>
-              <AnimatePresence initial={false}>
-                {isOpen && (
-                  <motion.div
-                    className="class-body"
-                    initial={{ height: 0, opacity: 0 }}
-                    animate={{ height: 'auto', opacity: 1 }}
-                    exit={{ height: 0, opacity: 0 }}
-                    transition={{ duration: 0.28, ease: [0.2, 0.7, 0.2, 1] }}
-                  >
+              {isOpen && (
+                  <div className="class-body reveal-in">
                     <Roster
                       group={group}
                       token={token}
@@ -387,9 +381,8 @@ export default function ClassesTab({ rows, token, patchRow, addRow, onError, con
                       onError={onError}
                       config={config}
                     />
-                  </motion.div>
+                  </div>
                 )}
-              </AnimatePresence>
             </li>
           );
         })}
