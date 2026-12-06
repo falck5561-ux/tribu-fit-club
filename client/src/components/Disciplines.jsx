@@ -70,7 +70,6 @@ function CoachStage({ coach, classes, inView }) {
             t(`${coach.name}, coach de Tribu, sobre un mini trampolín`, `${coach.name}, a Tribu coach, on a mini trampoline`),
           )}
         </span>
-        <span className="coach-hint">{t(`Haz saltar a ${coach.name}`, `Make ${coach.name} jump`)}</span>
       </button>
       <p className="class-card-coach-tag">
         <small>Coach</small>

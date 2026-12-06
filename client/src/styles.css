@@ -5767,7 +5767,7 @@ h2 {
   position: relative;
   display: grid;
   justify-items: center;
-  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr);
   height: 100%;
   padding: 0;
   border: 0;
@@ -5775,7 +5775,18 @@ h2 {
   background: transparent;
   color: inherit;
   cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+  -webkit-user-select: none;
   user-select: none;
+}
+.coach-stage, .coach-stage * {
+  -webkit-tap-highlight-color: transparent;
+}
+.coach-stage:active, .coach-stage:focus:not(:focus-visible) {
+  background: transparent;
+  outline: none;
+  box-shadow: none;
 }
 .coach-stage:focus-visible, .class-more:focus-visible {
   outline: 3px solid #fff4e8;
@@ -5793,14 +5804,7 @@ h2 {
   -webkit-mask-image: linear-gradient(#000 86%, transparent);
   mask-image: linear-gradient(#000 86%, transparent);
 }
-.coach-hint {
-  padding: 3px 6px;
-  font-size: 12px;
-  font-weight: 700;
-  color: #fff4e8;
-}
 @media (prefers-reduced-motion: reduce) {
-  .coach-hint { visibility: hidden; }
   .coach-stage { cursor: default; }
 }
 .coach-stage img {
@@ -5993,7 +5997,6 @@ h2 {
   .class-card-coach::before { width: 100%; bottom: 18%; pointer-events: none; }
   .class-card-coach-tag { display: none; }
   .coach-stage { width: 100%; }
-  .coach-hint { padding-inline: 0; }
   .class-card .class-more {
     grid-area: 3 / 1;
     display: inline-flex;
