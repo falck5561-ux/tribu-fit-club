@@ -1,3 +1,4 @@
+import { cardIcon } from '../lib/coaches.js';
 import { useMemo, useRef, useState } from 'react';
 import { api } from '../lib/api.js';
 import { DAY_NAMES, formatDateLong, formatDateShort, formatTime, sortByWeek, upcomingDates } from '../lib/dates.js';
@@ -274,7 +275,7 @@ export default function BookingSheet({ config, taken, now, initial, onClose, onB
                 label={t('Ver solo una clase', 'Show only one class')}
               />
               {shownOptions.map(({ slot, discipline, dates }) => (
-                <fieldset key={slot.id} className={`pick-group tone-${slot.discipline}`}>
+                <fieldset key={slot.id} className={`pick-group tone-${cardIcon(discipline)}`}>
                   <legend>
                     <span className="dot" aria-hidden="true" />
                     <strong>{discipline?.name}</strong>

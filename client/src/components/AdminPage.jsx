@@ -3,6 +3,7 @@ import { api, isDemo } from '../lib/api.js';
 import { addDaysISO, todayISO } from '../lib/dates.js';
 import { t } from '../lib/i18n.js';
 import ClassesTab from './admin/ClassesTab.jsx';
+import PageTab from './admin/PageTab.jsx';
 import PaymentsTab from './admin/PaymentsTab.jsx';
 import ReservationsTab from './admin/ReservationsTab.jsx';
 import ScheduleTab from './admin/ScheduleTab.jsx';
@@ -180,6 +181,7 @@ const adminTabs = () => [
   { id: 'clases', label: t('Clases', 'Classes') },
   { id: 'pagos', label: t('Pagos', 'Payments') },
   { id: 'reservas', label: t('Reservas', 'Bookings') },
+  { id: 'pagina', label: t('Página web', 'Website') },
   { id: 'horarios', label: t('Horarios', 'Schedule') },
   { id: 'estadisticas', label: t('Estadísticas', 'Stats') },
   { id: 'equipo', label: t('Equipo', 'Team') },
@@ -188,6 +190,7 @@ const coachTabs = () => [{ id: 'clases', label: t('Mis clases', 'My classes') }]
 
 export default function AdminPage({ theme, onToggleTheme, lang, onChangeLang, onExit, config, onConfigChange }) {
   const [session, setSession] = useState(readSession);
+  useEffect(() => saveSession(session), [session]);
   const [tab, setTab] = useState('clases');
   const [rows, setRows] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -203,7 +206,6 @@ export default function AdminPage({ theme, onToggleTheme, lang, onChangeLang, on
   const signOut = useCallback(
     (message = '') => {
       if (token) api.admin.logout(token);
-      saveSession(null);
       setSession(null);
       setRows(null);
       setTab('clases');
@@ -218,7 +220,11 @@ export default function AdminPage({ theme, onToggleTheme, lang, onChangeLang, on
     setLoading(true);
     setError('');
     try {
-      const from = addDaysISO(todayISO(), isAdmin ? -89 : -14);
+      const member = await api.admin.me(token);
+      // Un perfil de maestro puede cambiar de nombre mientras su sesión sigue abierta.
+      setSession((current) => current?.token === token ? { token, staff: member } : current);
+      if (member.role !== 'admin') setTab('clases');
+      const from = addDaysISO(todayISO(), member.role === 'admin' ? -89 : -14);
       // Hasta dos meses adelante: aunque se acorte la anticipación, se siguen viendo las reservas que ya había
       const to = addDaysISO(todayISO(), Math.max(windowDays, 62));
       setRows(await api.admin.list(token, { from, to }));
@@ -228,7 +234,7 @@ export default function AdminPage({ theme, onToggleTheme, lang, onChangeLang, on
     } finally {
       setLoading(false);
     }
-  }, [token, isAdmin, windowDays, signOut]);
+  }, [token, windowDays, signOut]);
 
   useEffect(() => {
     load();
@@ -303,7 +309,6 @@ export default function AdminPage({ theme, onToggleTheme, lang, onChangeLang, on
           <>
             <LoginForm
               onSession={(value) => {
-                saveSession(value);
                 setSession(value);
                 setError('');
               }}
@@ -371,6 +376,7 @@ export default function AdminPage({ theme, onToggleTheme, lang, onChangeLang, on
             {rows && isAdmin && tab === 'pagos' && <PaymentsTab {...shared} />}
             {rows && isAdmin && tab === 'reservas' && <ReservationsTab {...shared} />}
             {rows && isAdmin && tab === 'estadisticas' && <StatsTab {...shared} />}
+            {isAdmin && tab === 'pagina' && <PageTab {...shared} onConfigChange={onConfigChange} />}
             {isAdmin && tab === 'horarios' && <ScheduleTab {...shared} onConfigChange={onConfigChange} />}
             {isAdmin && tab === 'equipo' && <TeamTab {...shared} />}
             </ErrorBoundary>

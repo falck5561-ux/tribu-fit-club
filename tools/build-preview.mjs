@@ -1,6 +1,6 @@
 // Genera preview/: la misma app de React en modo demo, ya compilada (sin Babel en el navegador)
 // para que cargue rápido. Uso: npm run preview:demo
-// React y Framer Motion llegan de un CDN; fotos y videos se copian junto a index.html.
+// Incluye las dependencias para poder abrir la demo desde la carpeta descomprimida.
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -10,29 +10,6 @@ const require = createRequire(import.meta.url);
 const esbuild = require(process.env.ESBUILD_PATH || 'esbuild');
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-
-const LIBS = [
-  'https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js',
-  'https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js',
-  'https://cdn.jsdelivr.net/npm/framer-motion@11.11.17/dist/framer-motion.js',
-  'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js',
-];
-
-// react, react-dom/client y framer-motion se leen de las variables globales de los scripts del CDN
-const GLOBALS = { react: 'React', 'react-dom/client': 'ReactDOM', 'framer-motion': 'Motion', 'qrcode-generator': 'qrcode' };
-const globalsPlugin = {
-  name: 'cdn-globals',
-  setup(build) {
-    build.onResolve({ filter: /^(react|react-dom\/client|framer-motion|qrcode-generator)$/ }, (args) => ({
-      path: args.path,
-      namespace: 'cdn-global',
-    }));
-    build.onLoad({ filter: /.*/, namespace: 'cdn-global' }, (args) => ({
-      contents: `module.exports = window.${GLOBALS[args.path]};`,
-      loader: 'js',
-    }));
-  },
-};
 
 const result = await esbuild.build({
   entryPoints: [path.join(root, 'tools/preview-entry.jsx')],
@@ -46,14 +23,14 @@ const result = await esbuild.build({
   jsxFragment: 'React.Fragment',
   inject: [path.join(root, 'tools/react-shim.js')],
   loader: { '.js': 'jsx', '.jsx': 'jsx' },
-  plugins: [globalsPlugin],
+  define: { 'process.env.NODE_ENV': '"production"' },
   logLevel: 'warning',
 });
 
 const appJs = result.outputFiles[0].text;
 if (appJs.includes('</script')) throw new Error('El código contiene </script>');
 
-const css = await readFile(path.join(root, 'client/src/styles.css'), 'utf8');
+const css = (await Promise.all(['styles.css', 'page-editor.css'].map((file) => readFile(path.join(root, 'client/src', file), 'utf8')))).join('\n');
 
 const html = `<!DOCTYPE html>
 <html lang="en">
@@ -88,7 +65,6 @@ ${css}
     <p>Loading… / Cargando…</p>
   </div>
 </div>
-${LIBS.map((url) => `<script src="${url}"></script>`).join('\n')}
 <script>window.TRIBU_ASSETS = { base: './' };</script>
 <script>
 ${appJs}

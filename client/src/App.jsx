@@ -1,6 +1,5 @@
 import { AnimatePresence, MotionConfig } from 'framer-motion';
-import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
-import AdminPage from './components/AdminPage.jsx';
+import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import BookingSheet from './components/BookingSheet.jsx';
 import Disciplines from './components/Disciplines.jsx';
 import Drinks from './components/Drinks.jsx';
@@ -23,6 +22,8 @@ import { t, useLang } from './lib/i18n.js';
 import { sectionLink, setHash } from './lib/nav.js';
 import { normalizeCode, usePasses } from './lib/passes.js';
 import { nextOpenClass } from './lib/schedule.js';
+
+const AdminPage = lazy(() => import('./components/AdminPage.jsx'));
 
 /** #pass/TRB-XXXXX: enlace directo a un pase (lo mandan Tribu o la clienta a sí misma) */
 function passCodeFromHash() {
@@ -72,7 +73,7 @@ export default function App() {
   useEffect(() => setRoute(hashRoute), [hashRoute]);
 
   useEffect(() => {
-    document.title = t('Tribu Fit Club: cycling, jump, pilates, barre y boxing', 'Tribu Fit Club: cycling, jump, pilates, barre and boxing');
+    document.title = t('Tribu Fit Club · Clases y reservas', 'Tribu Fit Club · Classes and bookings');
   }, [lang]);
 
   // Enlace a un pase: lo abre (si está en este teléfono) o pide el WhatsApp para traerlo
@@ -129,15 +130,17 @@ export default function App() {
       <Fragment key={lang}>
       <ErrorBoundary full>
       {route === 'admin' ? (
-        <AdminPage
-          theme={theme}
-          onToggleTheme={toggleTheme}
-          lang={lang}
-          onChangeLang={changeLang}
-          onExit={exitAdmin}
-          config={config}
-          onConfigChange={reload}
-        />
+        <Suspense fallback={<LoadingBand />}>
+          <AdminPage
+            theme={theme}
+            onToggleTheme={toggleTheme}
+            lang={lang}
+            onChangeLang={changeLang}
+            onExit={exitAdmin}
+            config={config}
+            onConfigChange={reload}
+          />
+        </Suspense>
       ) : (
         <>
           <a className="skip-link" {...sectionLink('clases')}>
@@ -168,6 +171,7 @@ export default function App() {
             {ready && (
               <>
                 <Disciplines
+                  profiles={config.profiles}
                   disciplines={config.disciplines}
                   slots={config.slots}
                   taken={taken}
@@ -182,7 +186,7 @@ export default function App() {
                   windowDays={config.bookingWindowDays ?? 21}
                   onBook={openBooking}
                 />
-                <Studio disciplines={config.disciplines} />
+                <Studio disciplines={config.disciplines} profiles={config.profiles} />
                 <Vibe />
                 <Steps price={price} onBook={openBooking} onOpenPass={openPass} />
                 <Policies policies={t(config.policies, config.policiesEn?.length ? config.policiesEn : config.policies)} />

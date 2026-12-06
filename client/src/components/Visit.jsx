@@ -147,8 +147,8 @@ export function Contact({ studio }) {
           <RevealTitle id="visitanos-titulo">{t('Ven a conocernos', 'Come meet us')}</RevealTitle>
           <p className="section-lead">
             {t(
-              'Te esperamos en Denver. Si tienes cualquier duda antes de tu primera clase, escríbenos y te respondemos con gusto.',
-              "We're waiting for you in Denver. If you have any questions before your first class, message us and we'll be happy to help.",
+              'Si tienes cualquier duda antes de tu primera clase, escríbenos y te respondemos con gusto.',
+              "If you have any questions before your first class, message us and we'll be happy to help.",
             )}
           </p>
         </div>

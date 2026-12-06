@@ -1,3 +1,4 @@
+import { cardIcon } from '../lib/coaches.js';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useEffect, useMemo, useState } from 'react';
 import {
@@ -72,14 +73,14 @@ function NextClass({ next, discipline, taken, onBook }) {
 
   return (
     <motion.div
-      className={`next-class tone-${next.slot.discipline}`}
+      className={`next-class tone-${cardIcon(discipline)}`}
       initial={{ opacity: 0, y: 30 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, amount: 0.3 }}
       transition={{ duration: 0.7, ease: [0.2, 0.7, 0.2, 1] }}
     >
       <span className="next-class-art">
-        <DisciplineIcon slug={next.slot.discipline} size={180} strokeWidth={1.2} />
+        <DisciplineIcon slug={cardIcon(discipline)} size={180} strokeWidth={1.2} />
       </span>
       <div className="next-class-info">
         <p className="next-class-kicker">{t('Tu próxima clase', 'Your next class')}</p>
@@ -132,7 +133,7 @@ function AgendaCard({ slot, discipline, taken, windowDays, onBook, date: fixedDa
   const tone = finished ? 'is-done' : left === 0 ? 'is-full' : left <= 3 ? 'is-low' : '';
 
   return (
-    <li className={`agenda-card tone-${slot.discipline} ${left === 0 || finished ? 'is-closed' : ''}`}>
+    <li className={`agenda-card tone-${cardIcon(discipline)} ${left === 0 || finished ? 'is-closed' : ''}`}>
       <p className="agenda-time">
         {time}
         <span>{period}</span>
@@ -140,7 +141,7 @@ function AgendaCard({ slot, discipline, taken, windowDays, onBook, date: fixedDa
       <div className="agenda-info">
         <p className="agenda-class">
           <span className="slot-badge">
-            <DisciplineIcon slug={slot.discipline} size={18} strokeWidth={3.2} />
+            <DisciplineIcon slug={cardIcon(discipline)} size={18} strokeWidth={3.2} />
             {discipline?.name}
           </span>
         </p>
@@ -231,7 +232,7 @@ function DayView({ slots, disciplines, taken, windowDays, onBook, filterName }) 
             <span className="day-chip-num">{Number(item.date.slice(8))}</span>
             <span className="day-chip-dots" aria-hidden="true">
               {item.classes.slice(0, 3).map(({ slot }) => (
-                <i key={slot.id} className={`tone-${slot.discipline}`} />
+                <i key={slot.id} className={`tone-${cardIcon(disciplines.find((d) => d.slug === slot.discipline))}`} />
               ))}
             </span>
           </button>

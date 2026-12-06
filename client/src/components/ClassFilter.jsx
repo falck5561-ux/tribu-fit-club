@@ -1,3 +1,4 @@
+import { cardIcon } from '../lib/coaches.js';
 import { t } from '../lib/i18n.js';
 import { useGlide } from './Glide.jsx';
 
@@ -16,7 +17,7 @@ export default function ClassFilter({ disciplines, slots, value, onChange, label
         <button
           key={d.slug}
           type="button"
-          className={`class-filter-chip tone-${d.slug} ${value === d.slug ? 'is-selected' : ''}`}
+          className={`class-filter-chip tone-${cardIcon(d)} ${value === d.slug ? 'is-selected' : ''}`}
           aria-pressed={value === d.slug}
           onClick={(event) => {
             onChange(value === d.slug ? null : d.slug);

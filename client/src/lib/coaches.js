@@ -1,24 +1,21 @@
-// Fotos de coaches (recortadas, con fondo transparente). Para agregar a otra coach:
-// pon su foto en public/media y agrega un bloque aquí con la clase donde debe aparecer.
-// Si la foto se separa en dos capas (la coach y lo que pisa), la tarjeta la anima saltando.
-export const COACH_PHOTOS = [
-  {
-    name: 'Katia',
-    showOn: 'jump',
-    width: 527,
-    height: 1000,
-    // Capa de arriba: ella. Capa de abajo: el trampolín (con el tapete reconstruido detrás de sus pies)
-    person: { src: 'media/coach-katia-salto-1000.webp', small: 'media/coach-katia-salto-640.webp' },
-    base: { src: 'media/coach-katia-trampolin-1000.webp', small: 'media/coach-katia-trampolin-640.webp' },
-  },
-];
+import { CARD_ICONS, KATIA_PHOTO } from '../../../shared/page.mjs';
+import { asset } from './assets.js';
 
-/** La coach con foto que va en la tarjeta de esta clase (si hay) */
-export function coachFor(slug) {
-  return COACH_PHOTOS.find((coach) => coach.showOn === slug) ?? null;
+export const trampoline = {
+  width: 527,
+  height: 1000,
+  person: { src: 'media/coach-katia-salto-1000.webp', small: 'media/coach-katia-salto-640.webp' },
+  base: { src: 'media/coach-katia-trampolin-1000.webp', small: 'media/coach-katia-trampolin-640.webp' },
+};
+
+export function portraitSrc(photo) {
+  return asset(photo === KATIA_PHOTO ? trampoline.person.small : photo);
 }
 
-/** Clases que da una coach según los datos reales del estudio: ['Jump', 'Pilates'] */
+export function cardIcon(discipline) {
+  return discipline?.cardIcon || (CARD_ICONS.includes(discipline?.slug) ? discipline.slug : 'jump');
+}
+
 export function classesOf(name, disciplines = []) {
   return disciplines.filter((d) => d.coaches?.includes(name)).map((d) => d.name);
 }

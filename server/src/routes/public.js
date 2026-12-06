@@ -1,7 +1,9 @@
+import { publicCatalog } from '../../../shared/page.mjs';
 import { Router } from 'express';
 import { z } from 'zod';
 import { bookingSettings, releaseExpiredSoon } from '../booking.js';
 import { query, withTransaction } from '../db.js';
+import { cardSelect } from '../page.js';
 import { bi } from '../i18n.js';
 import {
   HttpError,
@@ -25,13 +27,10 @@ async function loadSettings(db = { query }) {
 // Todo lo que la página necesita para dibujarse
 router.get('/config', async (req, res, next) => {
   try {
-    const [settings, booking, disciplines, slots, flavors] = await Promise.all([
+    const [settings, booking, disciplines, slots, flavors, profiles] = await Promise.all([
       loadSettings(),
       bookingSettings(),
-      query(
-        `SELECT slug, name, summary, description, summary_en AS "summaryEn", description_en AS "descriptionEn", coaches, capacity
-           FROM disciplines ORDER BY sort, name`,
-      ),
+      query(cardSelect),
       query(`
         SELECT s.id,
                s.discipline_slug AS discipline,
@@ -45,9 +44,10 @@ router.get('/config', async (req, res, next) => {
          WHERE s.active AND s.archived_at IS NULL
          ORDER BY s.weekday, s.start_time`),
       query('SELECT id, name, name_en AS "nameEn", color FROM flavors WHERE active ORDER BY sort, id'),
+      query('SELECT name, photo FROM coach_profiles WHERE photo IS NOT NULL'),
     ]);
 
-    res.set('Cache-Control', 'public, max-age=60');
+    res.set('Cache-Control', 'no-cache');
     res.json({
       studio: settings.studio,
       policies: settings.policies ?? [],
@@ -55,10 +55,22 @@ router.get('/config', async (req, res, next) => {
       timeZone: STUDIO_TZ,
       bookingWindowDays: booking.windowDays,
       releaseHours: booking.releaseHours,
-      disciplines: disciplines.rows,
+      ...publicCatalog(disciplines.rows, slots.rows, profiles.rows),
       slots: slots.rows,
       flavors: flavors.rows,
     });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.get('/page-images/:id', async (req, res, next) => {
+  try {
+    const id = z.string().uuid().parse(req.params.id);
+    const { rows: [image] } = await query('SELECT mime, bytes FROM page_images WHERE id=$1', [id]);
+    if (!image) return res.sendStatus(404);
+    res.set({ 'Cache-Control': 'public, max-age=86400, immutable', 'Cross-Origin-Resource-Policy': 'cross-origin' })
+      .type(image.mime).send(image.bytes);
   } catch (error) {
     next(error);
   }

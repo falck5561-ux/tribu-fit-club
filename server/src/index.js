@@ -67,13 +67,16 @@ if (allowedOrigins.length) {
   );
 }
 
-// Solo JSON y pequeño: un formulario de otra página no puede mandar reservas a escondidas.
-// La única excepción es "Ya pagué", que puede traer la captura del pago (hasta 1.5 MB).
-const smallJson = express.json({ limit: '10kb', type: 'application/json', strict: true });
-const proofJson = express.json({ limit: '2.2mb', type: 'application/json', strict: true });
-app.use('/api', (req, res, next) =>
-  (/^\/reservations\/[^/]+\/payment-report$/.test(req.path) ? proofJson : smallJson)(req, res, next),
-);
+const smallJson = express.json({ limit: '10kb', strict: true });
+const cardJson = express.json({ limit: '32kb', strict: true });
+const proofJson = express.json({ limit: '2.2mb', strict: true });
+const pageJson = express.json({ limit: '450kb', strict: true });
+app.use('/api', (req, res, next) => {
+  if (/^\/reservations\/[^/]+\/payment-report$/.test(req.path)) return proofJson(req, res, next);
+  if (/^\/admin\/page\/(coaches(?:\/[^/]+)?|contact)\/?$/.test(req.path)) return pageJson(req, res, next);
+  if (/^\/admin\/page\/cards(?:\/[^/]+)?\/?$/.test(req.path)) return cardJson(req, res, next);
+  return smallJson(req, res, next);
+});
 
 const limiter = (options) =>
   rateLimit({ standardHeaders: 'draft-7', legacyHeaders: false, ...options });

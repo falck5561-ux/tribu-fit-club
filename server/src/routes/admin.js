@@ -17,6 +17,8 @@ import { bi } from '../i18n.js';
 import { HttpError, addDays, makeReservationCode, todayIn, weekdayOf } from '../utils.js';
 import { isoDate, reservationInput } from '../validation.js';
 
+import pageRouter from './page.js';
+
 const router = Router();
 
 // Se entra con un correo (admin@tribufitclub.com) o con un usuario corto (karina)
@@ -111,6 +113,7 @@ router.post('/login', async (req, res, next) => {
 // ---------- Todo lo demás pide sesión ----------
 
 router.use(authenticate);
+router.use('/page', requireAdmin, pageRouter);
 
 router.post('/logout', async (req, res, next) => {
   try {
@@ -705,13 +708,18 @@ router.patch('/disciplines/:slug', requireAdmin, async (req, res, next) => {
   try {
     const slug = z.string().max(40).parse(req.params.slug);
     const changes = disciplineChanges.parse(req.body ?? {});
-    const { rowCount } = await query(
-      `UPDATE disciplines
-          SET coaches = COALESCE($2::text[], coaches), capacity = COALESCE($3::smallint, capacity)
-        WHERE slug = $1`,
-      [slug, changes.coaches ?? null, changes.capacity ?? null],
-    );
-    if (!rowCount) throw new HttpError(404, 'No encontramos esa clase.');
+    await withTransaction(async (db) => {
+      await db.query('LOCK TABLE disciplines, coach_profiles IN SHARE ROW EXCLUSIVE MODE');
+      const { rowCount } = await db.query(
+        `UPDATE disciplines SET coaches=COALESCE($2::text[], coaches), capacity=COALESCE($3::smallint, capacity),
+         photo_coach=CASE WHEN $2::text[] IS NULL OR photo_coach=ANY($2) THEN photo_coach END WHERE slug=$1`,
+        [slug, changes.coaches ?? null, changes.capacity ?? null],
+      );
+      if (!rowCount) throw new HttpError(404, 'No encontramos esa clase.');
+      if (changes.coaches?.length) {
+        await db.query('INSERT INTO coach_profiles(name) SELECT DISTINCT unnest($1::text[]) ON CONFLICT DO NOTHING', [changes.coaches]);
+      }
+    });
     res.json(await scheduleData());
   } catch (error) {
     next(error);

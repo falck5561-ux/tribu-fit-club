@@ -1,3 +1,4 @@
+import { IMAGE_BYTES } from '../../../shared/page.mjs';
 import { t } from './i18n.js';
 
 // Achica la foto o captura antes de subirla: máximo 1400 px y JPEG, para que llegue rápido
@@ -39,4 +40,22 @@ export async function compressImage(file) {
     if ((dataUrl.length * 3) / 4 <= MAX_BYTES) return dataUrl;
   }
   throw new Error(t('No pudimos achicar la imagen. Prueba con una captura de pantalla.', "We couldn't shrink that image. Try a screenshot instead."));
+}
+
+export async function compressPageImage(file, qr = false) {
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file?.type) || file.size > 20 * 1024 * 1024) {
+    throw new Error(t('Elige un JPG, PNG o WebP de hasta 20 MB.', 'Choose a JPG, PNG or WebP up to 20 MB.'));
+  }
+  const image = await loadImage(file);
+  const canvas = document.createElement('canvas');
+  for (const side of [960, 720, 520]) {
+    const scale = Math.min(1, side / Math.max(image.naturalWidth, image.naturalHeight));
+    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+    const context = canvas.getContext('2d');
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    const data = canvas.toDataURL(qr ? 'image/png' : 'image/webp', 0.83);
+    if (data.length * 0.75 <= IMAGE_BYTES) return data;
+  }
+  throw new Error(t('Recorta la imagen y vuelve a subirla.', 'Crop the image and upload it again.'));
 }
