@@ -1,5 +1,6 @@
 import { motion, useScroll, useTransform } from 'framer-motion';
 import { useMemo, useRef } from 'react';
+import { COACH_PHOTOS } from '../lib/coaches.js';
 import { asset } from '../lib/assets.js';
 import { t } from '../lib/i18n.js';
 import { listNames } from '../lib/links.js';
@@ -7,6 +8,11 @@ import { RevealTitle } from './Effects.jsx';
 
 export const STUDIO_PHOTO =
   (typeof window !== 'undefined' && window.TRIBU_ASSETS?.studioPhoto) || asset('img/estudio.jpg');
+
+function CoachPortrait({ name }) {
+  const photo = COACH_PHOTOS.find((item) => item.name === name);
+  return photo ? <img src={asset(photo.person.small)} loading="lazy" alt="" /> : name[0];
+}
 
 export default function Studio({ disciplines, photo = STUDIO_PHOTO }) {
   const photoRef = useRef(null);
@@ -61,7 +67,7 @@ export default function Studio({ disciplines, photo = STUDIO_PHOTO }) {
                 transition={{ delay: index * 0.08 }}
               >
                 <span className={`coach-avatar tone-${coach.classes[0]?.slug}`} aria-hidden="true">
-                  {coach.name[0]}
+                  <CoachPortrait name={coach.name} />
                 </span>
                 <span className="coach-info">
                   <strong>{coach.name}</strong>

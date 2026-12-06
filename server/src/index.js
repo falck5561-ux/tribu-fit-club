@@ -161,6 +161,21 @@ app.use('/api', (req, res) => {
   res.status(404).json({ error: translate('Esa ruta no existe.', requestLang(req)) });
 });
 
+// Usar solo el dominio configurado. Los pases privados y el panel no se indexan.
+const siteOrigin = new URL(process.env.PUBLIC_SITE_URL ||
+  (process.env.RAILWAY_PUBLIC_DOMAIN && `https://${process.env.RAILWAY_PUBLIC_DOMAIN}`) ||
+  process.env.RENDER_EXTERNAL_URL || 'https://tribu-fit-club-production.up.railway.app').origin;
+
+app.get('/sitemap.xml', (_req, res) => {
+  res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>${siteOrigin}/</loc></url>
+</urlset>`);
+});
+app.get('/robots.txt', (_req, res) => {
+  res.type('text/plain').send(`User-agent: *\nAllow: /\nSitemap: ${siteOrigin}/sitemap.xml\n`);
+});
+
 // En producción el mismo servidor entrega la página ya construida
 if (existsSync(clientDist)) {
   // Los archivos de /assets llevan una huella en el nombre: se pueden guardar por un año

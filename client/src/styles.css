@@ -5649,14 +5649,6 @@ h2 {
   font-size: 14px;
   font-weight: 800;
 }
-@media (max-width: 760px) {
-  .class-card-desc {
-    display: -webkit-box;
-    overflow: hidden;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 3;
-  }
-}
 .nowrap { white-space: nowrap; }
 
 /* ---------- Pase como boleto de cartera ---------- */
@@ -5773,13 +5765,43 @@ h2 {
 /* Las dos capas (trampolín abajo, ella arriba) ocupan el mismo lugar */
 .coach-stage {
   position: relative;
+  display: grid;
+  justify-items: center;
+  grid-template-rows: minmax(0, 1fr) auto;
   height: 100%;
-  aspect-ratio: 527 / 1000;
-  -webkit-mask-image: linear-gradient(180deg, #000 82%, transparent);
-  mask-image: linear-gradient(180deg, #000 82%, transparent);
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
   cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
   user-select: none;
+}
+.coach-stage:focus-visible, .class-more:focus-visible {
+  outline: 3px solid #fff4e8;
+  outline-offset: 2px;
+}
+/* Reservar dentro de la escena el recorrido completo del salto.
+   La máscara solo se aplica al tapete para no cortar la cabeza. */
+.coach-layers {
+  position: relative;
+  height: 80%;
+  align-self: end;
+  aspect-ratio: 527 / 1000;
+}
+.coach-base {
+  -webkit-mask-image: linear-gradient(#000 86%, transparent);
+  mask-image: linear-gradient(#000 86%, transparent);
+}
+.coach-hint {
+  padding: 3px 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #fff4e8;
+}
+@media (prefers-reduced-motion: reduce) {
+  .coach-hint { visibility: hidden; }
+  .coach-stage { cursor: default; }
 }
 .coach-stage img {
   position: absolute;
@@ -5887,11 +5909,11 @@ h2 {
 
 /* Cae desde arriba (acelera), toca el tapete y se aplasta tantito, rebota dos veces más chico */
 @keyframes katia-drop {
-  0% { opacity: 0; transform: translateY(-36%) scaleY(1.04); animation-timing-function: cubic-bezier(0.55, 0, 1, 0.45); }
+  0% { opacity: 0; transform: translateY(-18%) scaleY(1.01); animation-timing-function: cubic-bezier(0.55, 0, 1, 0.45); }
   10% { opacity: 1; }
-  38% { transform: translateY(0) scaleY(0.92); animation-timing-function: cubic-bezier(0, 0.55, 0.45, 1); }
-  52% { transform: translateY(-10%) scaleY(1.02); animation-timing-function: cubic-bezier(0.55, 0, 1, 0.45); }
-  66% { transform: translateY(0) scaleY(0.95); animation-timing-function: cubic-bezier(0, 0.55, 0.45, 1); }
+  38% { transform: translateY(0) scaleY(0.975); animation-timing-function: cubic-bezier(0, 0.55, 0.45, 1); }
+  52% { transform: translateY(-10%) scaleY(1.005); animation-timing-function: cubic-bezier(0.55, 0, 1, 0.45); }
+  66% { transform: translateY(0) scaleY(0.985); animation-timing-function: cubic-bezier(0, 0.55, 0.45, 1); }
   77% { transform: translateY(-3.5%) scaleY(1); animation-timing-function: cubic-bezier(0.55, 0, 1, 0.45); }
   88% { transform: translateY(0) scaleY(0.98); animation-timing-function: ease-out; }
   100% { opacity: 1; transform: none; }
@@ -5909,9 +5931,9 @@ h2 {
 /* Salto al tocarla: se agacha, sube, cae y rebota */
 @keyframes katia-hop {
   0% { transform: none; animation-timing-function: ease-out; }
-  12% { transform: translateY(0) scaleY(0.93); animation-timing-function: cubic-bezier(0, 0.55, 0.45, 1); }
-  42% { transform: translateY(-15%) scaleY(1.04); animation-timing-function: cubic-bezier(0.55, 0, 1, 0.45); }
-  70% { transform: translateY(0) scaleY(0.93); animation-timing-function: cubic-bezier(0, 0.55, 0.45, 1); }
+  12% { transform: translateY(0) scaleY(0.975); animation-timing-function: cubic-bezier(0, 0.55, 0.45, 1); }
+  42% { transform: translateY(-15%) scaleY(1.01); animation-timing-function: cubic-bezier(0.55, 0, 1, 0.45); }
+  70% { transform: translateY(0) scaleY(0.975); animation-timing-function: cubic-bezier(0, 0.55, 0.45, 1); }
   84% { transform: translateY(-3%) scaleY(1); animation-timing-function: cubic-bezier(0.55, 0, 1, 0.45); }
   94% { transform: translateY(0) scaleY(0.985); }
   100% { transform: none; }
@@ -5925,4 +5947,108 @@ h2 {
 }
 @keyframes coach-flash {
   40% { opacity: 1; transform: scale(1.12); }
+}
+
+.coach-avatar:has(img) { overflow: hidden; position: relative; }
+.coach-avatar img { position: absolute; top: 4px; width: 135%; max-width: none; }
+.class-more { display: none; }
+
+/* En el carrusel, compartir el encabezado entre la disciplina y su ilustración. */
+@media (max-width: 760px) {
+  .class-track { align-items: start; gap: 14px; padding-bottom: 14px; }
+  .class-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(96px, 29vw, 130px);
+    grid-template-rows: auto auto auto;
+    justify-content: normal;
+    align-content: start;
+    gap: 0 8px;
+    min-height: 0;
+    padding: clamp(15px, 4.5vw, 22px);
+    border-radius: 22px;
+  }
+  .class-card-body { display: contents; }
+  .class-card-body > * { grid-column: 1 / -1; min-width: 0; }
+  .class-card .class-card-name {
+    grid-area: 1 / 1;
+    align-self: end;
+    margin: 0 0 7px;
+    font-size: clamp(38px, 11vw, 52px);
+    line-height: 1.05;
+  }
+  .class-card .class-card-kicker {
+    grid-area: 2 / 1;
+    font-size: 15px;
+    line-height: 1.32;
+  }
+  .class-card-art, .class-card-coach {
+    grid-area: 1 / 2 / 4 / 3;
+    align-self: center;
+    justify-self: center;
+    margin: 0;
+    width: 100%;
+  }
+  .class-card-art svg { width: 85%; height: auto; margin: auto; display: block; }
+  .class-card-coach { height: clamp(154px, 22svh, 196px); justify-content: center; }
+  .class-card-coach::before { width: 100%; bottom: 18%; pointer-events: none; }
+  .class-card-coach-tag { display: none; }
+  .coach-stage { width: 100%; }
+  .coach-hint { padding-inline: 0; }
+  .class-card .class-more {
+    grid-area: 3 / 1;
+    display: inline-flex;
+    align-items: center;
+    justify-self: start;
+    align-self: start;
+    gap: 6px;
+    min-height: 44px;
+    padding: 0;
+    background: none;
+    border: 0;
+    color: #fff4e8;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .class-more span { font-size: 18px; }
+  .class-more[aria-expanded="false"] + .class-card-desc { display: none; }
+  .class-card-desc { margin: 10px 0 4px; font-size: 15px; line-height: 1.45; }
+  .class-card-meta { gap: 4px; margin: 10px 0 12px; }
+  .class-card-meta li, .class-card-meta li.is-soft { font-size: 14px; line-height: 1.42; }
+  .class-card-meta .nowrap { white-space: normal; display: inline-block; }
+  .class-card-next { margin: 0 0 12px; padding: 9px 11px; line-height: 1.35; }
+  .class-card-next strong { font-size: 15px; }
+  .class-card .button { width: 100%; min-height: 46px; padding: 11px 10px; white-space: normal; }
+  .class-card-badge { margin: 10px 0; }
+  .class-dot { height: 44px; }
+  .class-dot::before { inset-block: 18px; }
+  .class-dot-fill { inset-block: 16px; }
+}
+
+/* Cada pictograma responde al pasar el cursor, enfocar o tocar su tarjeta. */
+@media (prefers-reduced-motion: no-preference) {
+  .class-card-art svg { transition: transform .32s ease-out; }
+  .tone-cycling:is(:hover, :focus-within, :active) .class-card-art svg { transform: translateX(4px) rotate(-4deg); }
+  .tone-pilates:is(:hover, :focus-within, :active) .class-card-art svg { transform: scale(1.06); }
+  .tone-barre:is(:hover, :focus-within, :active) .class-card-art svg { transform: translateY(-4px) rotate(5deg); }
+  .tone-boxing:is(:hover, :focus-within, :active) .class-card-art svg { transform: translate(4px, -3px) rotate(7deg); }
+}
+
+/* Alinear las cabeceras de las tarjetas verticales en tableta y escritorio. */
+@media (min-width: 761px) {
+  .class-card-coach { height: 200px; margin: 0; }
+  .class-card:not(.is-wide) .class-card-art {
+    height: 200px;
+    display: grid;
+    align-items: center;
+  }
+  .class-card:not(.is-wide) .class-card-art svg { width: 138px; height: 138px; }
+}
+@media (min-width: 761px) and (max-width: 1099px) {
+  .class-card:not(:last-child) .class-card-art {
+    height: 200px;
+    display: grid;
+    align-items: center;
+  }
 }

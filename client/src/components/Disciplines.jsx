@@ -1,5 +1,5 @@
 import { motion, useInView } from 'framer-motion';
-import { Fragment, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { formatTime, sortByWeek } from '../lib/dates.js';
 import { pick, t } from '../lib/i18n.js';
 import { asset } from '../lib/assets.js';
@@ -29,7 +29,8 @@ function CoachStage({ coach, classes, inView }) {
   // Volver a saltar: se reinicia la animación quitando y poniendo la clase
   function hop() {
     const stage = stageRef.current;
-    if (!stage || !landed) return;
+    if (!stage || prefersReducedMotion()) return;
+    setLanded(true);
     stage.classList.remove('is-hop');
     void stage.offsetWidth;
     stage.classList.add('is-hop');
@@ -53,21 +54,24 @@ function CoachStage({ coach, classes, inView }) {
     <div
       ref={stageRef}
       className={`class-card-coach ${landed ? 'is-landed' : inView ? 'is-in' : 'is-waiting'}`}
-      onPointerDown={hop}
       onPointerEnter={(event) => event.pointerType === 'mouse' && hop()}
       onAnimationEnd={(event) => {
         if (event.animationName === 'katia-drop') setLanded(true);
         if (event.animationName === 'katia-hop') event.currentTarget.classList.remove('is-hop');
       }}
     >
-      <div className="coach-stage">
-        {picture(coach.base, 'coach-base', '')}
-        {picture(
-          coach.person,
-          'coach-person',
-          t(`${coach.name}, coach de Tribu, sobre un mini trampolín`, `${coach.name}, a Tribu coach, on a mini trampoline`),
-        )}
-      </div>
+      <button type="button" className="coach-stage" onClick={hop}
+        aria-label={t(`Hacer saltar a ${coach.name}`, `Make ${coach.name} jump`)}>
+        <span className="coach-layers">
+          {picture(coach.base, 'coach-base', '')}
+          {picture(
+            coach.person,
+            'coach-person',
+            t(`${coach.name}, coach de Tribu, sobre un mini trampolín`, `${coach.name}, a Tribu coach, on a mini trampoline`),
+          )}
+        </span>
+        <span className="coach-hint">{t(`Haz saltar a ${coach.name}`, `Make ${coach.name} jump`)}</span>
+      </button>
       <p className="class-card-coach-tag">
         <small>Coach</small>
         <strong>{coach.name}</strong>
@@ -77,9 +81,11 @@ function CoachStage({ coach, classes, inView }) {
   );
 }
 
-function ClassCard({ discipline, slots, span = 2, onBook, taken, windowDays, allDisciplines = [] }) {
+function ClassCard({ discipline, slots, span = 2, active, onBook, taken, windowDays, allDisciplines = [] }) {
   const ref = useRef(null);
-  const inView = useInView(ref, { once: true, amount: 0.45 });
+  const inView = useInView(ref, { once: true, amount: 0.18 });
+  const [expanded, setExpanded] = useState(false);
+  useEffect(() => { if (!active) setExpanded(false); }, [active]);
   const mySlots = sortByWeek(slots.filter((slot) => slot.discipline === discipline.slug));
   // Próxima fecha real con lugar (y cuántos quedan, según lo ya reservado)
   const upcoming = taken ? upcomingClasses(mySlots, windowDays, taken) : [];
@@ -116,7 +122,12 @@ function ClassCard({ discipline, slots, span = 2, onBook, taken, windowDays, all
         <h3 className="class-card-name" id={`clase-${discipline.slug}`}>
           {discipline.name}
         </h3>
-        <p className="class-card-desc">{pick(discipline, 'description')}</p>
+        <button type="button" className="class-more" aria-expanded={expanded}
+          aria-controls={`detalle-${discipline.slug}`} onClick={() => setExpanded(!expanded)}>
+          {expanded ? t('Menos detalles', 'Less detail') : t('Ver detalles', 'View details')}
+          <span aria-hidden="true">{expanded ? '−' : '+'}</span>
+        </button>
+        <p id={`detalle-${discipline.slug}`} className="class-card-desc">{pick(discipline, 'description')}</p>
 
         {mySlots.length ? (
           <ul className="class-card-meta" aria-label={t(`Datos de ${discipline.name}`, `${discipline.name} details`)}>
@@ -250,6 +261,7 @@ export default function Disciplines({ disciplines, slots, onBook, taken, windowD
             key={discipline.slug}
             discipline={discipline}
             slots={slots}
+            active={index === active}
             span={desktopSpan(index, disciplines.length)}
             onBook={onBook}
             taken={taken}
