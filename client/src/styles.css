@@ -32,6 +32,11 @@
   --champagne-hi: #ffb36b;
   --neon: #ff7a1f;
   --neon-pink: #ff5c9a;
+  /* Dorado de la marca (logo): metálico, de claro a profundo */
+  --gold-1: #fbe9b7;
+  --gold-2: #e7bb58;
+  --gold-3: #b5832a;
+  --gold: #e7bb58;
   --on-wall: #fff4e8;
   --on-wall-soft: rgba(255, 244, 232, 0.76);
 }
@@ -5739,3 +5744,185 @@ h2 {
 }
 .admin-main h1 { font-weight: 800; letter-spacing: 0.005em; }
 .admin-main h2 { font-family: var(--display); font-weight: 800; }
+
+/* ---------- Coach en su tarjeta de clase (foto recortada) ---------- */
+
+.class-card-coach {
+  position: relative;
+  display: flex;
+  justify-content: flex-end;
+  height: clamp(250px, 34vh, 300px);
+  margin: -8px -8px 0 0;
+}
+/* Luz de color detrás de ella, como reflector */
+.class-card-coach::before {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 4%;
+  width: min(230px, 70%);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--tone-hi) 60%, transparent) 0%, transparent 68%);
+  animation: coach-glow 3.2s ease-in-out infinite alternate;
+}
+@keyframes coach-glow {
+  from { opacity: 0.7; transform: scale(0.94); }
+  to { opacity: 1; transform: scale(1.04); }
+}
+/* Las dos capas (trampolín abajo, ella arriba) ocupan el mismo lugar */
+.coach-stage {
+  position: relative;
+  height: 100%;
+  aspect-ratio: 527 / 1000;
+  -webkit-mask-image: linear-gradient(180deg, #000 82%, transparent);
+  mask-image: linear-gradient(180deg, #000 82%, transparent);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+.coach-stage img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  -webkit-user-drag: none;
+}
+.coach-person {
+  filter: drop-shadow(0 18px 22px rgba(0, 0, 0, 0.4));
+  transform-origin: 50% 88%; /* a la altura de sus pies */
+}
+.coach-base { transform-origin: 50% 100%; }
+.class-card-coach-tag {
+  position: absolute;
+  bottom: 16%;
+  left: 0;
+  z-index: 1;
+  display: grid;
+  margin: 0;
+  padding: 10px 16px 11px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 18px;
+  background: rgba(14, 20, 53, 0.55);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+.class-card-coach-tag small {
+  color: rgba(255, 244, 232, 0.7);
+  font-size: 12px;
+  font-weight: 700;
+}
+.class-card-coach-tag strong { font: 800 30px / 1 var(--display); }
+.class-card-coach-tag span {
+  margin-top: 2px;
+  color: var(--tone-hi);
+  font-size: 13px;
+  font-weight: 700;
+}
+@media (prefers-reduced-motion: reduce) {
+  .class-card-coach::before { animation: none; }
+}
+
+/* ==========================================================
+   Logo en dorado (como el logo real de Tribu). El naranja
+   sigue en botones y acciones; el dorado es la firma de la marca
+   ========================================================== */
+
+.wordmark-name,
+.wordmark-sub {
+  background: linear-gradient(180deg, var(--gold-1) 0%, var(--gold-2) 52%, var(--gold-3) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+.wordmark-sub { opacity: 1; }
+.wordmark-mark { filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.15)); }
+
+/* Sobre fondo claro (barra ya desplazada en modo claro) el dorado se oscurece para leerse */
+:root[data-theme='light'] .nav:not(.on-dark) {
+  --gold-1: #dcae47;
+  --gold-2: #b98825;
+  --gold-3: #855a10;
+}
+
+/* Pin del mapa: azul con la T dorada */
+.map-pin-drop {
+  background: linear-gradient(145deg, var(--wall-hi), var(--wall) 60%, var(--wall-lo));
+  box-shadow: 0 14px 26px -10px rgba(0, 0, 0, 0.55), inset 0 0 0 1.5px var(--gold-2);
+}
+
+/* Letrero final y pase: la T dorada brilla */
+.final-mark { filter: drop-shadow(0 0 22px rgba(231, 187, 88, 0.45)); }
+.pass-brand span {
+  background: linear-gradient(180deg, var(--gold-1), var(--gold-2) 55%, var(--gold-3));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+.pass-brand small {
+  -webkit-text-fill-color: rgba(255, 244, 232, 0.65);
+}
+
+/* Letras gigantes del pie: "TRIBU" en dorado muy suave */
+.footer-giant {
+  background: linear-gradient(180deg, rgba(231, 187, 88, 0.3), rgba(231, 187, 88, 0));
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
+/* ---------- Katia salta: cae al trampolín, rebota y se queda; tócala y vuelve a saltar ---------- */
+
+@media (prefers-reduced-motion: no-preference) {
+  .class-card-coach.is-waiting .coach-person { opacity: 0; }
+
+  .class-card-coach.is-in .coach-person { animation: katia-drop 1.6s 0.15s both; }
+  .class-card-coach.is-in .coach-base { animation: tramp-flex 1.6s 0.15s both; }
+  /* Ya aterrizó: sin animación, salvo cuando la tocan */
+  .class-card-coach.is-landed.is-hop .coach-person { animation: katia-hop 0.95s both; }
+  .class-card-coach.is-landed.is-hop .coach-base { animation: tramp-hop 0.95s both; }
+  .class-card-coach.is-landed.is-hop::before { animation: coach-flash 0.95s ease-out; }
+}
+
+/* Cae desde arriba (acelera), toca el tapete y se aplasta tantito, rebota dos veces más chico */
+@keyframes katia-drop {
+  0% { opacity: 0; transform: translateY(-36%) scaleY(1.04); animation-timing-function: cubic-bezier(0.55, 0, 1, 0.45); }
+  10% { opacity: 1; }
+  38% { transform: translateY(0) scaleY(0.92); animation-timing-function: cubic-bezier(0, 0.55, 0.45, 1); }
+  52% { transform: translateY(-10%) scaleY(1.02); animation-timing-function: cubic-bezier(0.55, 0, 1, 0.45); }
+  66% { transform: translateY(0) scaleY(0.95); animation-timing-function: cubic-bezier(0, 0.55, 0.45, 1); }
+  77% { transform: translateY(-3.5%) scaleY(1); animation-timing-function: cubic-bezier(0.55, 0, 1, 0.45); }
+  88% { transform: translateY(0) scaleY(0.98); animation-timing-function: ease-out; }
+  100% { opacity: 1; transform: none; }
+}
+/* El tapete se hunde cada vez que ella aterriza */
+@keyframes tramp-flex {
+  0%, 34% { transform: none; }
+  38% { transform: scaleY(0.955); }
+  45% { transform: none; }
+  66% { transform: scaleY(0.972); }
+  72%, 86% { transform: none; }
+  88% { transform: scaleY(0.988); }
+  93%, 100% { transform: none; }
+}
+/* Salto al tocarla: se agacha, sube, cae y rebota */
+@keyframes katia-hop {
+  0% { transform: none; animation-timing-function: ease-out; }
+  12% { transform: translateY(0) scaleY(0.93); animation-timing-function: cubic-bezier(0, 0.55, 0.45, 1); }
+  42% { transform: translateY(-15%) scaleY(1.04); animation-timing-function: cubic-bezier(0.55, 0, 1, 0.45); }
+  70% { transform: translateY(0) scaleY(0.93); animation-timing-function: cubic-bezier(0, 0.55, 0.45, 1); }
+  84% { transform: translateY(-3%) scaleY(1); animation-timing-function: cubic-bezier(0.55, 0, 1, 0.45); }
+  94% { transform: translateY(0) scaleY(0.985); }
+  100% { transform: none; }
+}
+@keyframes tramp-hop {
+  0%, 100% { transform: none; }
+  12% { transform: scaleY(0.965); }
+  24%, 66% { transform: none; }
+  70% { transform: scaleY(0.955); }
+  80% { transform: none; }
+}
+@keyframes coach-flash {
+  40% { opacity: 1; transform: scale(1.12); }
+}

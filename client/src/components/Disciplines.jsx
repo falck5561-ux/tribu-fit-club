@@ -2,6 +2,8 @@ import { motion, useInView } from 'framer-motion';
 import { Fragment, useRef, useState } from 'react';
 import { formatTime, sortByWeek } from '../lib/dates.js';
 import { pick, t } from '../lib/i18n.js';
+import { asset } from '../lib/assets.js';
+import { classesOf, coachFor } from '../lib/coaches.js';
 import { listNames } from '../lib/links.js';
 import { relativeDay, spotsText, upcomingClasses, weeklyTimeGroups } from '../lib/schedule.js';
 import { prefersReducedMotion } from '../lib/nav.js';
@@ -16,7 +18,66 @@ function desktopSpan(index, total) {
   return index >= total - wideCount ? 3 : 2;
 }
 
-function ClassCard({ discipline, slots, span = 2, onBook, taken, windowDays }) {
+/**
+ * La coach sobre su trampolín. Al aparecer la tarjeta, cae y rebota como en clase;
+ * si la tocas (o pasas el mouse), vuelve a saltar. Todo con CSS: si no anima, igual se ve.
+ */
+function CoachStage({ coach, classes, inView }) {
+  const stageRef = useRef(null);
+  const [landed, setLanded] = useState(false);
+
+  // Volver a saltar: se reinicia la animación quitando y poniendo la clase
+  function hop() {
+    const stage = stageRef.current;
+    if (!stage || !landed) return;
+    stage.classList.remove('is-hop');
+    void stage.offsetWidth;
+    stage.classList.add('is-hop');
+  }
+
+  const picture = (layer, className, alt) => (
+    <img
+      className={className}
+      src={asset(layer.src)}
+      srcSet={`${asset(layer.small)} 337w, ${asset(layer.src)} ${coach.width}w`}
+      sizes="200px"
+      width={coach.width}
+      height={coach.height}
+      loading="lazy"
+      alt={alt}
+      draggable="false"
+    />
+  );
+
+  return (
+    <div
+      ref={stageRef}
+      className={`class-card-coach ${landed ? 'is-landed' : inView ? 'is-in' : 'is-waiting'}`}
+      onPointerDown={hop}
+      onPointerEnter={(event) => event.pointerType === 'mouse' && hop()}
+      onAnimationEnd={(event) => {
+        if (event.animationName === 'katia-drop') setLanded(true);
+        if (event.animationName === 'katia-hop') event.currentTarget.classList.remove('is-hop');
+      }}
+    >
+      <div className="coach-stage">
+        {picture(coach.base, 'coach-base', '')}
+        {picture(
+          coach.person,
+          'coach-person',
+          t(`${coach.name}, coach de Tribu, sobre un mini trampolín`, `${coach.name}, a Tribu coach, on a mini trampoline`),
+        )}
+      </div>
+      <p className="class-card-coach-tag">
+        <small>Coach</small>
+        <strong>{coach.name}</strong>
+        {classes.length > 0 && <span>{listNames(classes)}</span>}
+      </p>
+    </div>
+  );
+}
+
+function ClassCard({ discipline, slots, span = 2, onBook, taken, windowDays, allDisciplines = [] }) {
   const ref = useRef(null);
   const inView = useInView(ref, { once: true, amount: 0.45 });
   const mySlots = sortByWeek(slots.filter((slot) => slot.discipline === discipline.slug));
@@ -24,6 +85,8 @@ function ClassCard({ discipline, slots, span = 2, onBook, taken, windowDays }) {
   const upcoming = taken ? upcomingClasses(mySlots, windowDays, taken) : [];
   const next = upcoming.find((item) => item.left > 0) ?? upcoming[0] ?? null;
   const duration = mySlots[0]?.duration;
+  const coach = coachFor(discipline.slug);
+  const coachClasses = coach ? classesOf(coach.name, allDisciplines) : [];
 
   // Un brillo suave sigue al mouse sobre la tarjeta
   function handlePointerMove(event) {
@@ -35,14 +98,18 @@ function ClassCard({ discipline, slots, span = 2, onBook, taken, windowDays }) {
   return (
     <article
       ref={ref}
-      className={`class-card tone-${discipline.slug} ${span >= 3 ? 'is-wide' : ''}`}
+      className={`class-card tone-${discipline.slug} ${span >= 3 ? 'is-wide' : ''} ${coach ? 'has-coach' : ''}`}
       style={{ '--span': span }}
       aria-labelledby={`clase-${discipline.slug}`}
       onPointerMove={handlePointerMove}
     >
-      <span className="class-card-art">
-        <DisciplineIcon slug={discipline.slug} size={150} strokeWidth={1.4} draw visible={inView} />
-      </span>
+      {coach ? (
+        <CoachStage coach={coach} classes={coachClasses} inView={inView} />
+      ) : (
+        <span className="class-card-art">
+          <DisciplineIcon slug={discipline.slug} size={150} strokeWidth={1.4} draw visible={inView} />
+        </span>
+      )}
 
       <div className="class-card-body">
         <p className="class-card-kicker">{pick(discipline, 'summary')}</p>
@@ -187,6 +254,7 @@ export default function Disciplines({ disciplines, slots, onBook, taken, windowD
             onBook={onBook}
             taken={taken}
             windowDays={windowDays}
+            allDisciplines={disciplines}
           />
         ))}
       </motion.div>

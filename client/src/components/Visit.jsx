@@ -85,7 +85,7 @@ function Location({ address }) {
         <span className="map-pin" aria-hidden="true">
           <span className="map-pin-pulse" />
           <span className="map-pin-drop">
-            <TribuMark className="map-pin-mark" />
+            <TribuMark className="map-pin-mark" gold />
           </span>
         </span>
         <span className="location-chip" aria-hidden="true">
@@ -184,7 +184,7 @@ export function FinalCta({ price = 20, onBook }) {
   return (
     <section className="final" id="final" aria-labelledby="final-titulo">
       <div className="final-inner">
-        <TribuMark className="final-mark" gap="var(--sign-gap)" />
+        <TribuMark className="final-mark" gap="var(--sign-gap)" gold />
         <h2 id="final-titulo" className="final-title">
           {t('Nos vemos en clase', 'See you in class')}
         </h2>

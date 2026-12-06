@@ -43,7 +43,7 @@ export default function ReservationPass({ reservation, person, qrText, slug, pla
       <div className="pass-top">
         <div className="pass-head">
           <p className="pass-brand">
-            <TribuMark className="pass-mark" />
+            <TribuMark className="pass-mark" gold />
             <span>
               Tribu Fit Club
               <small>{t('Pase de clase', 'Class pass')}</small>
