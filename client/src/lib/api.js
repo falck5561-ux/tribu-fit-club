@@ -1,5 +1,3 @@
-import { publicCatalog } from '../../../shared/page.mjs';
-import { makePageApi, upgradeDemoCatalog } from './pageApi.js';
 import { demoHistory, demoUpcoming } from '../data/demo-history.js';
 import { DEMO_CONFIG, DEMO_SAMPLE_PEOPLE } from '../data/demo.js';
 import { addDaysISO, nowHHMM, parseISO, todayISO, upcomingDates } from './dates.js';
@@ -62,7 +60,6 @@ const DEMO_CATALOG_KEY = 'tribu-demo-horario-v1';
 const DEMO_STAFF_KEY = 'tribu-demo-equipo-v1';
 const DEMO_PROOFS_KEY = 'tribu-demo-comprobantes-v1';
 let demoMemory = null;
-let catalogMemory = null;
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
@@ -118,9 +115,9 @@ function demoSeed() {
 const RELEASE_HOUR_OPTIONS = [0, 3, 6, 12, 24, 48, 72];
 
 function demoCatalog() {
-  const saved = catalogMemory ? structuredClone(catalogMemory) : readJson(DEMO_CATALOG_KEY, null);
-  if (saved?.slots && saved?.disciplines && saved?.booking) return upgradeDemoCatalog(saved);
-  return upgradeDemoCatalog({
+  const saved = readJson(DEMO_CATALOG_KEY, null);
+  if (saved?.slots && saved?.disciplines && saved?.booking) return saved;
+  return {
     slots: DEMO_CONFIG.slots.map((slot) => {
       const discipline = DEMO_CONFIG.disciplines.find((item) => item.slug === slot.discipline);
       return {
@@ -137,7 +134,7 @@ function demoCatalog() {
     }),
     disciplines: DEMO_CONFIG.disciplines.map(({ slug, coaches, capacity }) => ({ slug, coaches: [...coaches], capacity })),
     booking: { windowDays: DEMO_CONFIG.bookingWindowDays, releaseHours: 12, resetEnabled: true, resetEveryDays: 7, lastResetAt: null },
-  });
+  };
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -167,17 +164,14 @@ function demoSaveBooking(booking) {
   demoSaveCatalog({ ...catalog, booking: stored });
 }
 
-function demoSaveCatalog(catalog, requirePersistence = false) {
-  if (writeJson(DEMO_CATALOG_KEY, catalog)) catalogMemory = null;
-  else if (requirePersistence) throw new Error(t(
-    'No se pudo guardar en este navegador. Revisa el espacio disponible.',
-    'Could not save in this browser. Check the available storage.',
-  ));
-  else catalogMemory = catalog;
+function demoSaveCatalog(catalog) {
+  writeJson(DEMO_CATALOG_KEY, catalog);
 }
 
 function demoDiscipline(slug, catalog = demoCatalog()) {
-  return catalog.disciplines.find((item) => item.slug === slug) ?? null;
+  const base = DEMO_CONFIG.disciplines.find((item) => item.slug === slug);
+  const custom = catalog.disciplines.find((item) => item.slug === slug);
+  return base ? { ...base, ...custom } : null;
 }
 
 /** Horario con su cupo real (el suyo o el de la clase); incluye pausados y archivados */
@@ -189,20 +183,18 @@ function demoSlot(id, catalog = demoCatalog()) {
 
 function demoPublicConfig() {
   const catalog = demoCatalog();
-  const slots = catalog.slots
-    .filter((slot) => slot.active && !slot.archived)
-    .map((slot) => {
-      const { active, archived, ...rest } = demoSlot(slot.id, catalog);
-      return rest;
-    })
-    .sort((a, b) => a.weekday - b.weekday || a.time.localeCompare(b.time));
   return {
     ...structuredClone(DEMO_CONFIG),
     bookingWindowDays: demoBooking(catalog).windowDays,
     releaseHours: demoBooking(catalog).releaseHours,
-    ...publicCatalog(catalog.disciplines, slots, catalog.profiles),
-    studio: catalog.studio,
-    slots,
+    disciplines: DEMO_CONFIG.disciplines.map((item) => demoDiscipline(item.slug, catalog)),
+    slots: catalog.slots
+      .filter((slot) => slot.active && !slot.archived)
+      .map((slot) => {
+        const { active, archived, ...rest } = demoSlot(slot.id, catalog);
+        return rest;
+      })
+      .sort((a, b) => a.weekday - b.weekday || a.time.localeCompare(b.time)),
   };
 }
 
@@ -251,7 +243,7 @@ function demoScheduleData() {
         };
       })
       .sort((a, b) => a.weekday - b.weekday || a.time.localeCompare(b.time)),
-    disciplines: catalog.disciplines.map((item) => {
+    disciplines: DEMO_CONFIG.disciplines.map((item) => {
       const { slug, name, coaches, capacity } = demoDiscipline(item.slug, catalog);
       return { slug, name, coaches, capacity };
     }),
@@ -398,9 +390,9 @@ async function demoReserve(rawInput) {
     flavor: flavor.name,
     tea: reservation.tea,
     spotsLeft: slot.capacity - taken - 1,
-    priceUsd: catalog.studio.priceUsd,
-    zelle: catalog.studio.zelle,
-    whatsapp: catalog.studio.whatsapp,
+    priceUsd: DEMO_CONFIG.studio.priceUsd,
+    zelle: DEMO_CONFIG.studio.zelle,
+    whatsapp: DEMO_CONFIG.studio.whatsapp,
   };
 }
 
@@ -413,9 +405,8 @@ function demoFindOwn(code, phone) {
 }
 
 function demoPassView(reservation) {
-  const catalog = demoCatalog();
-  const slot = demoSlot(reservation.slotId, catalog);
-  const discipline = demoDiscipline(slot.discipline, catalog);
+  const slot = demoSlot(reservation.slotId);
+  const discipline = demoDiscipline(slot.discipline);
   const flavor = DEMO_CONFIG.flavors.find((f) => f.id === reservation.flavorId);
   return {
     code: reservation.code,
@@ -431,9 +422,9 @@ function demoPassView(reservation) {
     tea: reservation.tea,
     flavorId: reservation.flavorId,
     flavor: flavor?.name ?? '',
-    priceUsd: catalog.studio.priceUsd,
-    zelle: catalog.studio.zelle,
-    whatsapp: catalog.studio.whatsapp,
+    priceUsd: DEMO_CONFIG.studio.priceUsd,
+    zelle: DEMO_CONFIG.studio.zelle,
+    whatsapp: DEMO_CONFIG.studio.whatsapp,
     paidReportedAt: reservation.paidReportedAt ?? null,
     paidConfirmedAt: reservation.paidConfirmedAt ?? null,
     hasProof: Boolean(readJson(DEMO_PROOFS_KEY, {})[reservation.id]),
@@ -450,7 +441,7 @@ const DEMO_STAFF = [
 const DEMO_PASSWORD = 'demo1234';
 
 function demoStaffList() {
-  const saved = demoCatalog().staff ?? readJson(DEMO_STAFF_KEY, null);
+  const saved = readJson(DEMO_STAFF_KEY, null);
   return Array.isArray(saved) ? saved : DEMO_STAFF.map((person) => ({ ...person, password: DEMO_PASSWORD }));
 }
 
@@ -602,10 +593,6 @@ export const api = {
   },
 
   admin: {
-    page: makePageApi({
-      isDemo, request, authorize: (token) => demoRequireAdmin(demoSession(token)),
-      read: demoCatalog, save: demoSaveCatalog, readStaff: demoStaffList,
-    }),
     async setupStatus() {
       if (isDemo()) return { needsSetup: false };
       return request('/api/admin/setup-status');
@@ -844,11 +831,7 @@ export const api = {
         const catalog = demoCatalog();
         demoSaveCatalog({
           ...catalog,
-          profiles: [...catalog.profiles, ...[...new Set(changes.coaches ?? [])]
-            .filter((name) => !catalog.profiles.some((p) => p.name === name)).map((name) => ({ name, photo: null, preset: null }))],
-          disciplines: catalog.disciplines.map((item) => item.slug === slug
-            ? { ...item, ...changes, photoCoach: (changes.coaches ?? item.coaches).includes(item.photoCoach) ? item.photoCoach : null }
-            : item),
+          disciplines: catalog.disciplines.map((item) => (item.slug === slug ? { ...item, ...changes } : item)),
         });
         return demoScheduleData();
       }
@@ -912,7 +895,7 @@ export const api = {
             active: true,
             password: input.password,
           };
-          demoSaveCatalog({ ...demoCatalog(), staff: [...list, person] }, true);
+          writeJson(DEMO_STAFF_KEY, [...list, person]);
           return demoStaffPublic(person);
         }
         return request('/api/admin/staff', { method: 'POST', body: input, token });
@@ -929,7 +912,7 @@ export const api = {
             throw demoError(t('La contraseña debe tener al menos 8 caracteres.', 'The password must be at least 8 characters.'), 400);
           }
           const list = demoStaffList().map((item) => (item.id === id ? { ...item, ...changes } : item));
-          demoSaveCatalog({ ...demoCatalog(), staff: list }, true);
+          writeJson(DEMO_STAFF_KEY, list);
           return demoStaffPublic(list.find((item) => item.id === id));
         }
         return request(`/api/admin/staff/${id}`, { method: 'PATCH', body: changes, token });

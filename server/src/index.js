@@ -67,16 +67,13 @@ if (allowedOrigins.length) {
   );
 }
 
-const smallJson = express.json({ limit: '10kb', strict: true });
-const cardJson = express.json({ limit: '32kb', strict: true });
-const proofJson = express.json({ limit: '2.2mb', strict: true });
-const pageJson = express.json({ limit: '450kb', strict: true });
-app.use('/api', (req, res, next) => {
-  if (/^\/reservations\/[^/]+\/payment-report$/.test(req.path)) return proofJson(req, res, next);
-  if (/^\/admin\/page\/(coaches(?:\/[^/]+)?|contact)\/?$/.test(req.path)) return pageJson(req, res, next);
-  if (/^\/admin\/page\/cards(?:\/[^/]+)?\/?$/.test(req.path)) return cardJson(req, res, next);
-  return smallJson(req, res, next);
-});
+// Solo JSON y pequeño: un formulario de otra página no puede mandar reservas a escondidas.
+// La única excepción es "Ya pagué", que puede traer la captura del pago (hasta 1.5 MB).
+const smallJson = express.json({ limit: '10kb', type: 'application/json', strict: true });
+const proofJson = express.json({ limit: '2.2mb', type: 'application/json', strict: true });
+app.use('/api', (req, res, next) =>
+  (/^\/reservations\/[^/]+\/payment-report$/.test(req.path) ? proofJson : smallJson)(req, res, next),
+);
 
 const limiter = (options) =>
   rateLimit({ standardHeaders: 'draft-7', legacyHeaders: false, ...options });
@@ -162,21 +159,6 @@ app.use('/api', publicRouter);
 
 app.use('/api', (req, res) => {
   res.status(404).json({ error: translate('Esa ruta no existe.', requestLang(req)) });
-});
-
-// Usar solo el dominio configurado. Los pases privados y el panel no se indexan.
-const siteOrigin = new URL(process.env.PUBLIC_SITE_URL ||
-  (process.env.RAILWAY_PUBLIC_DOMAIN && `https://${process.env.RAILWAY_PUBLIC_DOMAIN}`) ||
-  process.env.RENDER_EXTERNAL_URL || 'https://tribu-fit-club-production.up.railway.app').origin;
-
-app.get('/sitemap.xml', (_req, res) => {
-  res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>${siteOrigin}/</loc></url>
-</urlset>`);
-});
-app.get('/robots.txt', (_req, res) => {
-  res.type('text/plain').send(`User-agent: *\nAllow: /\nSitemap: ${siteOrigin}/sitemap.xml\n`);
 });
 
 // En producción el mismo servidor entrega la página ya construida

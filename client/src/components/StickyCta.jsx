@@ -25,18 +25,12 @@ export default function StickyCta({ price = 20, hidden, onBook, passes = [], now
       const final = document.getElementById('final');
       const pastHero = heroButton ? heroButton.getBoundingClientRect().bottom < 0 : window.scrollY > 400;
       const atFinal = final ? final.getBoundingClientRect().top < window.innerHeight * 0.9 : false;
-      // El carrusel ya tiene su propio botón. Dejar libres las tarjetas y sus controles.
-      const cards = document.getElementById('clases')?.getBoundingClientRect();
-      const browsingClasses = cards && cards.top < window.innerHeight && cards.bottom > 72;
-      setShow(pastHero && !atFinal && !browsingClasses);
+      setShow(pastHero && !atFinal);
     };
     onScroll();
-    const observer = new ResizeObserver(onScroll);
-    observer.observe(document.body);
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onScroll);
     return () => {
-      observer.disconnect();
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onScroll);
     };

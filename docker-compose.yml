@@ -13,9 +13,6 @@ services:
       # Solo se ejecutan la primera vez, con el volumen vacío
       - ./db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
       - ./db/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
-      - ./db/migrations/001-horarios-y-cupos.sql:/docker-entrypoint-initdb.d/03-horarios.sql:ro
-      - ./db/migrations/002-idiomas.sql:/docker-entrypoint-initdb.d/04-idiomas.sql:ro
-      - ./db/migrations/003-pagina.sql:/docker-entrypoint-initdb.d/05-pagina.sql:ro
 
 volumes:
   tribu-data:

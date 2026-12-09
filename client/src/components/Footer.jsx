@@ -10,7 +10,7 @@ export default function Footer({ onOpenAdmin, address, lang, onChangeLang }) {
       <div className="wrap footer-inner">
         <div className="footer-brand">
           <Wordmark />
-          <p>{t('Clases en grupo con té y batido incluidos.', 'Group classes with tea and a shake included.')}</p>
+          <p>{t('Muévete con tu tribu: cycling, jump, pilates, barre y boxing.', 'Move with your tribe: cycling, jump, pilates, barre and boxing.')}</p>
           {address && (
             <a className="footer-address" href={directionsLink(address)} target="_blank" rel="noreferrer">
               {address}

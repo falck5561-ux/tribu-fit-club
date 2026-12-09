@@ -118,7 +118,7 @@ function Location({ address }) {
   );
 }
 
-export function Contact({ studio }) {
+export function Contact({ studio, price = 20, onBook }) {
   const instagram = instagramLink(studio.instagram);
   // Solo se muestra lo que ya está confirmado
   const items = [
@@ -147,8 +147,8 @@ export function Contact({ studio }) {
           <RevealTitle id="visitanos-titulo">{t('Ven a conocernos', 'Come meet us')}</RevealTitle>
           <p className="section-lead">
             {t(
-              'Si tienes cualquier duda antes de tu primera clase, escríbenos y te respondemos con gusto.',
-              "If you have any questions before your first class, message us and we'll be happy to help.",
+              'Te esperamos en Denver. Si tienes cualquier duda antes de tu primera clase, escríbenos y te respondemos con gusto.',
+              "We're waiting for you in Denver. If you have any questions before your first class, message us and we'll be happy to help.",
             )}
           </p>
         </div>
@@ -156,6 +156,7 @@ export function Contact({ studio }) {
         <div className={`visit-grid ${studio.address ? '' : 'no-address'}`}>
           {studio.address && <Location address={studio.address} />}
 
+          <div className="visit-side">
           <ul className="contact-list">
             {items.map(({ Icon, label, value, link }) => (
               <li key={label}>
@@ -174,29 +175,24 @@ export function Contact({ studio }) {
               </li>
             ))}
           </ul>
+            {/* El cierre de la página va aquí mismo (antes era otra sección aparte que repetía lo mismo) */}
+            {onBook && (
+              <div className="visit-cta" id="final">
+                <TribuMark className="visit-cta-mark" gold />
+                <strong>{t('Nos vemos en clase', 'See you in class')}</strong>
+                <p>
+                  {t(
+                    `$${price} por clase, con té y batido de proteína incluidos.`,
+                    `$${price} per class, tea and protein shake included.`,
+                  )}
+                </p>
+                <button type="button" className="button button-primary" onClick={() => onBook()}>
+                  {t('Reservar mi clase', 'Book my class')}
+                </button>
+              </div>
+            )}
+          </div>
         </div>
-      </div>
-    </section>
-  );
-}
-
-export function FinalCta({ price = 20, onBook }) {
-  return (
-    <section className="final" id="final" aria-labelledby="final-titulo">
-      <div className="final-inner">
-        <TribuMark className="final-mark" gap="var(--sign-gap)" gold />
-        <h2 id="final-titulo" className="final-title">
-          {t('Nos vemos en clase', 'See you in class')}
-        </h2>
-        <p className="final-text">
-          {t(
-            `Tu lugar te está esperando. $${price} por clase, con té y batido de proteína incluidos.`,
-            `Your spot is waiting. $${price} per class, tea and protein shake included.`,
-          )}
-        </p>
-        <button type="button" className="button button-light button-large" onClick={() => onBook()}>
-          {t('Reservar mi clase', 'Book my class')}
-        </button>
       </div>
     </section>
   );

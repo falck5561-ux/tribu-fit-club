@@ -1,4 +1,3 @@
-import { AnimatePresence, motion } from 'framer-motion';
 import { useState } from 'react';
 import { t } from '../lib/i18n.js';
 import { RevealTitle } from './Effects.jsx';
@@ -31,22 +30,16 @@ export default function Policies({ policies }) {
                     <span className="accordion-sign" aria-hidden="true" />
                   </button>
                 </h3>
-                <AnimatePresence initial={false}>
-                  {isOpen && (
-                    <motion.div
-                      id={`politica-texto-${index}`}
-                      role="region"
-                      aria-labelledby={`politica-${index}`}
-                      className="accordion-body"
-                      initial={{ height: 0, opacity: 0 }}
-                      animate={{ height: 'auto', opacity: 1 }}
-                      exit={{ height: 0, opacity: 0 }}
-                      transition={{ duration: 0.28, ease: [0.2, 0.7, 0.2, 1] }}
-                    >
-                      <p>{policy.a}</p>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
+                {/* Siempre está en la página; se abre con CSS (sin animación que pueda trabarse) */}
+                <div
+                  id={`politica-texto-${index}`}
+                  role="region"
+                  aria-labelledby={`politica-${index}`}
+                  className="accordion-body"
+                  hidden={!isOpen}
+                >
+                  <p>{policy.a}</p>
+                </div>
               </li>
             );
           })}

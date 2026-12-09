@@ -46,16 +46,16 @@ function DrinkScene({ color, tea, bounce }) {
       {/* Batido */}
       <g transform="translate(100 0)">
         <g transform="rotate(14 160 90)">
-          <rect x="150" y="14" width="16" height="160" rx="8" fill="#fff4e8" />
-          <path d="M150 40h16M150 64h16M150 88h16M150 112h16" stroke="#ff7a1f" strokeWidth="7" />
+          <rect x="150" y="14" width="16" height="160" rx="8" fill="#f5f1ed" />
+          <path d="M150 40h16M150 64h16M150 88h16M150 112h16" stroke="#d9b483" strokeWidth="7" />
         </g>
         <g clipPath="url(#shake-clip)">
           <motion.g animate={{ y: bounce % 2 ? [18, 0] : [18.01, 0] }} transition={{ type: 'spring', stiffness: 140, damping: 9 }}>
             <g className="wave wave-back">
-              <motion.path d={SHAKE_WAVE_BACK} animate={{ fill: color }} transition={{ duration: 0.6 }} opacity=".55" />
+              <motion.path d={SHAKE_WAVE_BACK} fill={color} animate={{ fill: color }} transition={{ duration: 0.6 }} opacity=".55" />
             </g>
             <g className="wave wave-front">
-              <motion.path d={SHAKE_WAVE} animate={{ fill: color }} transition={{ duration: 0.6 }} />
+              <motion.path d={SHAKE_WAVE} fill={color} animate={{ fill: color }} transition={{ duration: 0.6 }} />
             </g>
           </motion.g>
           <rect x="0" y="120" width="260" height="320" fill="url(#liquid-shade)" />
@@ -67,7 +67,7 @@ function DrinkScene({ color, tea, bounce }) {
         <path d="M40 116Q130 50 220 116Z" fill="rgba(255,255,255,.12)" stroke="rgba(255,255,255,.4)" strokeWidth="2" />
         <rect x="30" y="112" width="200" height="16" rx="8" fill="rgba(255,255,255,.24)" stroke="rgba(255,255,255,.35)" />
         <svg x="88" y="262" width="84" height="54" viewBox="0 0 435 280">
-          <g fill="#fff4e8" opacity=".9">
+          <g fill="#f5f1ed" opacity=".9">
             <path d="M158 5H422L414 21H166Z" />
             <path d="M270 21H315V236L305 275L281 240Z" />
             <path d="M10 125C150 52 350 18 425 250C350 95 190 78 10 125Z" />
@@ -93,7 +93,7 @@ function DrinkScene({ color, tea, bounce }) {
         </AnimatePresence>
         <g clipPath="url(#tea-clip)">
           <g className="wave wave-tea">
-            <motion.path d={TEA_WAVE} animate={{ fill: tea === 'frio' ? '#d99a4e' : '#b4692f' }} transition={{ duration: 0.6 }} />
+            <motion.path d={TEA_WAVE} fill={tea === 'frio' ? '#d9b483' : '#a5937b'} animate={{ fill: tea === 'frio' ? '#d9b483' : '#a5937b' }} transition={{ duration: 0.6 }} />
           </g>
           <rect x="0" y="260" width="120" height="180" fill="url(#liquid-shade)" />
           <AnimatePresence>

@@ -6,9 +6,9 @@ import { t } from '../lib/i18n.js';
 import { splitAddress } from '../lib/links.js';
 import { scrollToSection } from '../lib/nav.js';
 import { relativeDay, spotsText } from '../lib/schedule.js';
-import { ArrowIcon, DisciplineIcon, PinIcon, TicketIcon } from './Icons.jsx';
+import { ArrowIcon, DisciplineIcon, PinIcon } from './Icons.jsx';
 
-import { cardIcon } from '../lib/coaches.js';
+const CLASSES = ['cycling', 'jump', 'pilates', 'barre', 'boxing'];
 
 // La entrada (título que sube y fotos que caen en su lugar) solo se ve la primera vez;
 // al cambiar de idioma el inicio aparece al instante
@@ -50,7 +50,7 @@ function HeroVideo({ still }) {
   );
 }
 
-export default function Hero({ price = 20, address, onBook, onOpenPass, hasPass, next, disciplines = [] }) {
+export default function Hero({ price = 20, address, onBook, next, disciplines = [] }) {
   const [street, city] = splitAddress(address);
   const [skipIntro] = useState(() => introPlayed);
   useEffect(() => {
@@ -59,7 +59,6 @@ export default function Hero({ price = 20, address, onBook, onOpenPass, hasPass,
   const prefersStill = useReducedMotion();
   // Retraso de cada pieza en la entrada (todo con CSS: si la animación no corre, igual se ve)
   const step = (seconds) => ({ '--d': `${seconds}s` });
-  const cards = disciplines.filter((item) => item.cardVisible !== false);
   const nextDiscipline = next ? disciplines.find((d) => d.slug === next.slot.discipline) : null;
 
   return (
@@ -68,10 +67,10 @@ export default function Hero({ price = 20, address, onBook, onOpenPass, hasPass,
       <div className="hero-inner">
         <div className="hero-copy">
           <ul className="hero-classes hero-in" style={step(0.05)} aria-label={t('Clases', 'Classes')}>
-            {cards.map((card) => (
-              <li key={card.slug} className={`tone-${cardIcon(card)}`}>
-                <DisciplineIcon slug={cardIcon(card)} size={18} />
-                {card.name}
+            {CLASSES.map((slug) => (
+              <li key={slug} className={`tone-${slug}`}>
+                <DisciplineIcon slug={slug} size={18} />
+                {slug[0].toUpperCase() + slug.slice(1)}
               </li>
             ))}
           </ul>
@@ -99,7 +98,7 @@ export default function Hero({ price = 20, address, onBook, onOpenPass, hasPass,
           {next && (
             <button
               type="button"
-              className={`hero-next hero-in tone-${cardIcon(nextDiscipline)}`}
+              className={`hero-next hero-in tone-${next.slot.discipline}`}
               style={step(0.32)}
               disabled={next.left === 0}
               onClick={() => onBook({ slotId: next.slot.id, date: next.date })}
@@ -109,7 +108,7 @@ export default function Hero({ price = 20, address, onBook, onOpenPass, hasPass,
               )}
             >
               <span className="hero-next-icon" aria-hidden="true">
-                <DisciplineIcon slug={cardIcon(nextDiscipline)} size={22} />
+                <DisciplineIcon slug={next.slot.discipline} size={22} />
               </span>
               <span className="hero-next-text" aria-hidden="true">
                 <small>{t('Próxima clase', 'Next class')}</small>
@@ -133,14 +132,6 @@ export default function Hero({ price = 20, address, onBook, onOpenPass, hasPass,
           </div>
 
           <div className="hero-links hero-in" style={step(0.44)}>
-            <button type="button" className="hero-pass" onClick={onOpenPass}>
-              <TicketIcon size={18} />
-              <span>
-                {hasPass
-                  ? t('Ver mi pase y avisar mi pago', 'See my pass and report my payment')
-                  : t('¿Ya reservaste? Ver mi pase', 'Already booked? See my pass')}
-              </span>
-            </button>
             {street && (
               <a
                 className="hero-where"
@@ -177,10 +168,10 @@ export default function Hero({ price = 20, address, onBook, onOpenPass, hasPass,
               fetchpriority="high"
             />
             <ul className="hero-photo-classes" aria-hidden="true">
-              {cards.map((card) => (
-                <li key={card.slug} className={`tone-${cardIcon(card)}`}>
-                  <DisciplineIcon slug={cardIcon(card)} size={15} />
-                  {card.name}
+              {CLASSES.map((slug) => (
+                <li key={slug} className={`tone-${slug}`}>
+                  <DisciplineIcon slug={slug} size={15} />
+                  {slug[0].toUpperCase() + slug.slice(1)}
                 </li>
               ))}
             </ul>

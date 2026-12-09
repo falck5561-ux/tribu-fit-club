@@ -1,4 +1,3 @@
-import { cardIcon } from '../lib/coaches.js';
 import { useEffect, useState } from 'react';
 import { api } from '../lib/api.js';
 import { formatTime } from '../lib/dates.js';
@@ -110,7 +109,6 @@ function SavePass({ code }) {
 export default function PassView({ pass, config, now, fresh = false, onUpdate }) {
   const { result, person } = pass;
   const [status, setStatus] = useState(result.status ?? 'pendiente');
-  const [liveContact, setLiveContact] = useState(null);
   const flavor = flavorLabel(config.flavors, result);
   const studio = config.studio ?? {};
 
@@ -126,7 +124,6 @@ export default function PassView({ pass, config, now, fresh = false, onUpdate })
         if (!alive) return;
         const latest = passFromServer(data).result;
         setStatus(latest.status);
-        setLiveContact({ code: latest.code, zelle: latest.zelle, whatsapp: latest.whatsapp });
         onUpdate?.(result.code, { status: latest.status, duration: latest.duration, flavorId: latest.flavorId });
       })
       .catch(() => {});
@@ -141,7 +138,6 @@ export default function PassView({ pass, config, now, fresh = false, onUpdate })
     onUpdate?.(result.code, { status: next });
   }
 
-  const contact = fresh ? result : liveContact?.code === result.code ? liveContact : studio;
   const needsPayment = status === 'pendiente';
   const isOff = status === 'cancelada' || status === 'liberada';
   const payment = needsPayment ? (
@@ -152,7 +148,7 @@ export default function PassView({ pass, config, now, fresh = false, onUpdate })
           {t('Paga por Zelle y luego toca «Ya pagué».', 'Pay via Zelle, then tap "I\'ve paid".')}
         </p>
       )}
-      <ZellePay className="pay-box" zelle={contact.zelle ?? studio.zelle ?? {}} amount={result.priceUsd ?? studio.priceUsd ?? 20} code={result.code} />
+      <ZellePay className="pay-box" zelle={result.zelle ?? studio.zelle ?? {}} amount={result.priceUsd ?? studio.priceUsd ?? 20} code={result.code} />
       <PaymentReport
         code={result.code}
         phone={person.phone}
@@ -167,7 +163,7 @@ export default function PassView({ pass, config, now, fresh = false, onUpdate })
       phone={person.phone}
       status={status}
       onStatus={handleStatus}
-      whatsapp={contact.whatsapp ?? studio.whatsapp}
+      whatsapp={result.whatsapp ?? studio.whatsapp}
     />
   );
 
@@ -179,7 +175,7 @@ export default function PassView({ pass, config, now, fresh = false, onUpdate })
         reservation={result}
         person={person}
         qrText={buildPassQrText(result, person, flavor)}
-        slug={cardIcon(config.disciplines.find((d) => d.slug === (result.slug ?? pass.slug)))}
+        slug={pass.slug ?? 'jump'}
         place={studio.address}
         status={passStatusLabel(status)}
         flavor={flavor}

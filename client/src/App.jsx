@@ -1,12 +1,12 @@
 import { AnimatePresence, MotionConfig } from 'framer-motion';
-import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
+import AdminPage from './components/AdminPage.jsx';
 import BookingSheet from './components/BookingSheet.jsx';
 import Disciplines from './components/Disciplines.jsx';
 import Drinks from './components/Drinks.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 import Footer from './components/Footer.jsx';
 import Hero from './components/Hero.jsx';
-import Motivation from './components/Motivation.jsx';
 import Navbar from './components/Navbar.jsx';
 import PassSheet from './components/PassSheet.jsx';
 import Policies from './components/Policies.jsx';
@@ -15,15 +15,13 @@ import StickyCta from './components/StickyCta.jsx';
 import Steps from './components/Steps.jsx';
 import Studio from './components/Studio.jsx';
 import Vibe from './components/Vibe.jsx';
-import { Contact, FinalCta } from './components/Visit.jsx';
+import { Contact } from './components/Visit.jsx';
 import { setStudioTimeZone } from './lib/dates.js';
 import { useHashRoute, useStudioData, useTheme } from './lib/hooks.js';
 import { t, useLang } from './lib/i18n.js';
 import { sectionLink, setHash } from './lib/nav.js';
 import { normalizeCode, usePasses } from './lib/passes.js';
 import { nextOpenClass } from './lib/schedule.js';
-
-const AdminPage = lazy(() => import('./components/AdminPage.jsx'));
 
 /** #pass/TRB-XXXXX: enlace directo a un pase (lo mandan Tribu o la clienta a sí misma) */
 function passCodeFromHash() {
@@ -73,7 +71,7 @@ export default function App() {
   useEffect(() => setRoute(hashRoute), [hashRoute]);
 
   useEffect(() => {
-    document.title = t('Tribu Fit Club · Clases y reservas', 'Tribu Fit Club · Classes and bookings');
+    document.title = t('Tribu Fit Club: cycling, jump, pilates, barre y boxing', 'Tribu Fit Club: cycling, jump, pilates, barre and boxing');
   }, [lang]);
 
   // Enlace a un pase: lo abre (si está en este teléfono) o pide el WhatsApp para traerlo
@@ -130,17 +128,15 @@ export default function App() {
       <Fragment key={lang}>
       <ErrorBoundary full>
       {route === 'admin' ? (
-        <Suspense fallback={<LoadingBand />}>
-          <AdminPage
-            theme={theme}
-            onToggleTheme={toggleTheme}
-            lang={lang}
-            onChangeLang={changeLang}
-            onExit={exitAdmin}
-            config={config}
-            onConfigChange={reload}
-          />
-        </Suspense>
+        <AdminPage
+          theme={theme}
+          onToggleTheme={toggleTheme}
+          lang={lang}
+          onChangeLang={changeLang}
+          onExit={exitAdmin}
+          config={config}
+          onConfigChange={reload}
+        />
       ) : (
         <>
           <a className="skip-link" {...sectionLink('clases')}>
@@ -165,13 +161,11 @@ export default function App() {
               next={heroNext}
               disciplines={config?.disciplines}
             />
-            <Motivation />
             {status === 'error' && <ErrorBand message={error} onRetry={reload} />}
             {status === 'loading' && !config && <LoadingBand />}
             {ready && (
               <>
                 <Disciplines
-                  profiles={config.profiles}
                   disciplines={config.disciplines}
                   slots={config.slots}
                   taken={taken}
@@ -186,12 +180,17 @@ export default function App() {
                   windowDays={config.bookingWindowDays ?? 21}
                   onBook={openBooking}
                 />
-                <Studio disciplines={config.disciplines} profiles={config.profiles} />
+                <Studio
+                  disciplines={config.disciplines}
+                  slots={config.slots}
+                  taken={taken}
+                  windowDays={config.bookingWindowDays ?? 21}
+                  onBook={openBooking}
+                />
                 <Vibe />
                 <Steps price={price} onBook={openBooking} onOpenPass={openPass} />
                 <Policies policies={t(config.policies, config.policiesEn?.length ? config.policiesEn : config.policies)} />
-                <Contact studio={config.studio} />
-                <FinalCta price={price} onBook={openBooking} />
+                <Contact studio={config.studio} price={price} onBook={openBooking} />
               </>
             )}
           </main>

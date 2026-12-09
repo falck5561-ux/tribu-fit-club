@@ -4,6 +4,5 @@ const base = (typeof window !== 'undefined' && window.TRIBU_ASSETS?.base) || '/'
 
 export function asset(path) {
   if (!path || /^(https?:|data:|blob:)/.test(path)) return path;
-  if (path.startsWith('/api/page-images/')) return `${window.TRIBU_CONFIG?.apiUrl || ''}${path}`;
   return `${base}${path.replace(/^\//, '')}`;
 }

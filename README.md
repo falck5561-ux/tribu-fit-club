@@ -38,7 +38,6 @@ Cada clase cuesta $20 e incluye té (frío o caliente) y batido de proteína (12
       un **recordatorio por WhatsApp** a cada persona.
     - **Pagos**: los que dijeron «Ya pagué» con su captura; se confirman con un toque y se les avisa por WhatsApp.
       También ve quién no ha pagado, para mandarle un recordatorio o cancelar.
-    - **Página web** permite editar las tarjetas de clases, los perfiles de maestros y el contacto del estudio.
     - **Reservas**: búsqueda por nombre, código o teléfono, con filtros, y **descarga para Excel**.
     - **Horarios**: agregar, cambiar, pausar o quitar clases; coaches y cupo de cada clase; con cuántos días de
       anticipación se puede reservar (1 a 30) y en cuántas horas se libera un lugar que no se pagó (o nunca).
@@ -105,7 +104,7 @@ cp server/.env.example server/.env
 #    Genera la clave de instalación y pégala en ADMIN_TOKEN:
 npm run token --workspace server
 
-# 4. Prepara PostgreSQL o actualiza un volumen que ya contiene reservas
+# 4. (Solo si NO usas Docker) crea las tablas en tu PostgreSQL
 npm run db:setup
 
 # 5. Arranca API (puerto 4000) y página (puerto 5173)
@@ -153,7 +152,9 @@ npm start       # Express sirve la API y la página en el mismo puerto
 Sirve en cualquier hosting con Node 20.12+ y PostgreSQL (Railway, Render, Fly.io…). Define `DATABASE_URL`,
 `DATABASE_SSL=true` (si la base está en la nube), `ADMIN_TOKEN`, `STUDIO_TZ` y `PORT`, y corre `npm run db:setup` una vez.
 
-Para probar la demo, descomprime el ZIP y abre `preview/index.html`. Al pie de la página elige **Panel de reservas → Ver como administradora**. La demo guarda los cambios en ese navegador. Para regenerarla después de editar el proyecto, usa `npm run preview:demo`.
+Para una demo sin servidor: `VITE_DEMO=true npm run build --workspace client` (guarda las reservas en el navegador),
+o `npm run preview:demo` para generar `preview/index.html` en un solo archivo, ya compilado con esbuild
+(carga rápido porque no compila nada en el navegador).
 
 ## Lugares sin pagar
 
@@ -253,15 +254,28 @@ servidor.
 
 ## Cambiar datos del estudio
 
-En **Panel de reservas → Página web**, entra con una cuenta de administradora.
+Todo vive en la base de datos. Ejemplos:
 
-- En **Tarjetas**, elige **Editar** junto a Jump para cambiar el nombre, los textos en español e inglés, los maestros o el cupo. En **Qué mostrar en la tarjeta** elige **Foto del maestro** o **Dibujo animado**. La vista previa muestra el cambio antes de guardar.
-- Para una actividad nueva, usa **Nueva tarjeta** y después agrega su primer horario en **Horarios** para abrir las reservas. Cada horario puede tener un maestro o un cupo propios.
-- Las flechas cambian el orden en la portada. **Eliminar** retira la tarjeta y conserva los horarios, los pases y el historial. Puedes recuperarla en **Tarjetas retiradas**.
-- En **Maestros** puedes crear perfiles y subir o cambiar sus fotos. También puedes agregar un maestro mientras editas una tarjeta. Un perfil se puede asignar a varias clases. Los permisos para entrar al panel se gestionan en **Equipo**.
-- En **Contacto y pagos** puedes cambiar WhatsApp, Instagram, dirección y horario. Los datos de Zelle tienen sus propios campos de destinatario, teléfono o correo y código QR. Al cambiar de destinatario, sube su QR si quieres mostrarlo junto al contacto.
+```sql
+-- Dirección, WhatsApp (con lada, solo números), Instagram, horario del club y Zelle
+UPDATE settings SET value = value
+  || '{"address": "Calle 123, Ciudad", "whatsapp": "17205550123", "instagram": "tribufitclub",
+       "hours": "Lunes a sábado, 8:00 a.m. a 8:00 p.m."}'::jsonb
+  || jsonb_build_object('zelle', '{"name": "Tribu Fit Club", "contact": "pagos@tribufitclub.com"}'::jsonb)
+WHERE key = 'studio';
 
-Para actualizar una instalación existente, ejecuta `npm run db:setup` usando su conexión actual a PostgreSQL antes de arrancar la nueva versión. La migración incorpora los maestros que ya tenía el estudio y conserva las reservas.
+-- Cambiar la clase de un horario (weekday: 0 = domingo … 6 = sábado)
+UPDATE class_slots SET discipline_slug = 'boxing' WHERE weekday = 3 AND start_time = '10:00';
+
+-- Agregar un horario de boxing con su coach
+INSERT INTO class_slots (discipline_slug, weekday, start_time, coach) VALUES ('boxing', 2, '19:00', 'Leo');
+
+-- Coach de barre
+UPDATE disciplines SET coaches = '{Nombre}' WHERE slug = 'barre';
+```
+
+Si un horario no tiene `coach` ni `capacity`, usa las coaches y el cupo de la clase
+(cycling 15, jump 20, pilates 20, barre 20, boxing 12).
 
 ## Datos que faltan
 
@@ -271,7 +285,7 @@ Los horarios, coaches y cupos ya se cambian desde el panel (**Horarios**), sin t
 2. Horario y coach de barre.
 3. Si sigue habiendo clase el sábado a las 12:00 p.m. y de qué es.
 
-El Instagram y el horario del club se editan en **Página web → Contacto y pagos**. Queda por confirmar lo siguiente.
+Esto todavía se cambia en la base de datos (ver arriba):
 
 4. Instagram.
 5. Horario del club (para recoger té y batido si alguien no llega).

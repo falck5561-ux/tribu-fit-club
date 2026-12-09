@@ -9,11 +9,9 @@ export default function ZellePay({ zelle = {}, amount = 20, code, headingLevel =
   const Heading = `h${headingLevel}`;
   const name = zelle.name || 'Tribu Fit Club';
 
-  const isEmail = zelle.contact?.includes('@');
-
   async function copyNumber() {
     try {
-      await navigator.clipboard.writeText(isEmail ? zelle.contact : zelle.contact.replace(/\D/g, ''));
+      await navigator.clipboard.writeText(zelle.contact.replace(/\D/g, ''));
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
     } catch {
@@ -44,7 +42,7 @@ export default function ZellePay({ zelle = {}, amount = 20, code, headingLevel =
         </div>
         {zelle.contact && (
           <div>
-            <dt>{isEmail ? t('Correo de Zelle', 'Zelle email') : t('Número de Zelle', 'Zelle number')}</dt>
+            <dt>{t('Número de Zelle', 'Zelle number')}</dt>
             <dd className="zelle-number">
               <span>{zelle.contact}</span>
               <button type="button" className="zelle-copy" onClick={copyNumber}>
@@ -75,7 +73,7 @@ export default function ZellePay({ zelle = {}, amount = 20, code, headingLevel =
       </p>
       {zelle.qr && zelle.contact && (
         <p className="zelle-tip">
-          {t('¿Pagas desde este celular? Copia el contacto y pégalo en Zelle.', 'Paying from this phone? Copy the contact and paste it into Zelle.')}
+          {t('¿Pagas desde este mismo celular? Copia el número y pégalo en Zelle.', 'Paying from this phone? Copy the number and paste it into Zelle.')}
         </p>
       )}
     </section>

@@ -30,10 +30,7 @@ export function sectionLink(id, beforeScroll) {
 export function setHash(value) {
   try {
     if (value) window.location.hash = value;
-    else if (window.location.hash) {
-      window.history.replaceState(null, '', window.location.pathname + window.location.search);
-      window.dispatchEvent(new Event('hashchange'));
-    }
+    else window.history.replaceState(null, '', window.location.pathname + window.location.search);
   } catch {
     // Algunos visores no dejan cambiar la URL; la app sigue funcionando con su propio estado
   }

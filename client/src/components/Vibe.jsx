@@ -5,7 +5,7 @@ import { t } from '../lib/i18n.js';
 import { prefersReducedMotion } from '../lib/nav.js';
 import { RevealTitle } from './Effects.jsx';
 
-// Mosaico: un video alto, dos cuadrados y la foto de grupo. Todo se ve junto, sin deslizar.
+// Fila de cuatro: tres videos y la foto de las coaches, en un tamaño donde los videos se ven nítidos.
 const CLIPS = [
   {
     id: 'clase-salon',
@@ -136,20 +136,15 @@ export default function Vibe() {
           <motion.figure className="tile tile-p" variants={tileMotion}>
             <img
               className="tile-media"
-              src={asset('media/tribu-grupo-1200.jpg')}
-              srcSet={`${asset('media/tribu-grupo-760.jpg')} 760w, ${asset('media/tribu-grupo-1200.jpg')} 1200w`}
-              sizes="(max-width: 760px) 100vw, 760px"
+              src={asset('img/estudio.jpg')}
               alt={t(
-                'Un grupo grande de Tribu sonriendo en el estudio, entre los trampolines, al terminar una clase de jump',
-                'A big Tribu group smiling in the studio among the trampolines after a jump class',
+                'Dos coaches de Tribu sonriendo frente al espejo del estudio, con los trampolines de jump detrás',
+                'Two Tribu coaches smiling in front of the studio mirror, with the jump trampolines behind them',
               )}
               loading="lazy"
               decoding="async"
             />
-            <figcaption className="tile-caption tile-caption-photo">
-              <strong>{t('Así terminamos cada clase', 'How every class ends')}</strong>
-              <span>{t('Sudando, sonriendo y con ganas de volver.', 'Sweaty, smiling and ready to come back.')}</span>
-            </figcaption>
+            <figcaption className="tile-caption">{t('Tus coaches te esperan', 'Your coaches are waiting')}</figcaption>
           </motion.figure>
         </motion.div>
       </div>
